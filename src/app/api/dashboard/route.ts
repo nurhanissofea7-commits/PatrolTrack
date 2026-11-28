@@ -5,9 +5,12 @@ import { db } from '@/lib/firebase'
 export async function GET() {
   const guards = await db.guard.findAll()
   const onDuty = guards.filter((g) => g.isOnline && g.status !== 'OFF_DUTY').length
-  const onPatrol = guards.filter((g) => g.status === 'ON_PATROL').length
 
-  const activePatrols = await db.patrolSession.count({ status: 'ACTIVE' })
+  // Count guards on patrol based on ACTIVE patrol sessions (not guard status field)
+  // This ensures the count matches the Active Patrols list shown on the dashboard
+  const activeSessions = await db.patrolSession.findMany({ status: 'ACTIVE' })
+  const onPatrol = new Set(activeSessions.map((s) => s.guardId)).size
+  const activePatrols = activeSessions.length
   const completedSessions = await db.patrolSession.findMany({ status: { in: ['COMPLETED', 'COMPLETED_WITH_ISSUES'] } })
   const completedPatrols = completedSessions.length
 

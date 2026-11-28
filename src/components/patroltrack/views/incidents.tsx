@@ -17,6 +17,7 @@ import {
 import { AlertTriangle, Siren, Flame, UserX, Wrench, CarFront, PackageX, Eye, Camera } from 'lucide-react'
 import { safeFormat as format } from '@/lib/dates'
 import { toast } from 'sonner'
+import { useAutoRefresh, RefreshControl } from '@/lib/use-auto-refresh'
 import type { Incident, IncidentType } from '@/lib/types'
 
 const INCIDENT_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -29,18 +30,35 @@ const STATUS_TABS = ['ALL', 'OPEN', 'INVESTIGATING', 'RESOLVED', 'CLOSED'] as co
 export function IncidentsView() {
   const [tab, setTab] = React.useState<typeof STATUS_TABS[number]>('ALL')
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
+
+  // Auto-refresh: 10 second default, invalidates incidents (covers all status tabs via prefix match)
+  const autoRefresh = useAutoRefresh('incidents', 10000, ['incidents'])
+  const refreshInterval = autoRefresh.isEnabled ? autoRefresh.intervalMs as number : false
+
   const { data, isLoading } = useQuery({
     queryKey: ['incidents', tab],
     queryFn: () => api.incidents(tab === 'ALL' ? undefined : tab),
+    refetchInterval: refreshInterval,
   })
   const incidents = data?.incidents ?? []
 
   return (
     <div className="space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight">Incident Reports</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Review and manage incident reports submitted by guards.</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <div>
+            <h2 className="text-xl font-bold tracking-tight">Incident Reports</h2>
+            <p className="text-sm text-muted-foreground">Review and manage incident reports submitted by guards.</p>
+          </div>
+          <RefreshControl
+            intervalMs={autoRefresh.intervalMs}
+            onIntervalChange={autoRefresh.updateInterval}
+            onManualRefresh={autoRefresh.manualRefresh}
+            lastUpdated={autoRefresh.lastUpdated}
+            isRefreshing={autoRefresh.isRefreshing}
+            connectionOk={autoRefresh.connectionOk}
+            isEnabled={autoRefresh.isEnabled}
+          />
         </div>
         <Tabs value={tab} onValueChange={(v) => setTab(v as typeof STATUS_TABS[number])}>
           <TabsList>
@@ -69,7 +87,7 @@ export function IncidentsView() {
 function IncidentCard({ incident, onClick }: { incident: Incident; onClick: () => void }) {
   const Icon = INCIDENT_ICONS[incident.type] ?? AlertTriangle
   return (
-    <button onClick={onClick} className="group flex gap-3 rounded-xl border border-slate-200/70 bg-white p-4 text-left transition-all hover:border-rose-500/40 hover:shadow-md dark:border-slate-800 dark:bg-slate-900/50">
+    <button onClick={onClick} className="group flex gap-3 rounded-xl glass border border-white/10 bg-white/5 p-4 text-left transition-all hover:border-rose-500/40 hover:shadow-md">
       <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
         incident.severity === 'CRITICAL' || incident.severity === 'HIGH' ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' :
         incident.severity === 'MEDIUM' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' :
@@ -79,11 +97,11 @@ function IncidentCard({ incident, onClick }: { incident: Incident; onClick: () =
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <p className="truncate font-semibold text-slate-900 dark:text-slate-100">{incident.type.replace(/_/g, ' ')}</p>
+          <p className="truncate font-semibold text-foreground">{incident.type.replace(/_/g, ' ')}</p>
           <SeverityBadge severity={incident.severity} />
         </div>
         <p className="mt-1 line-clamp-2 text-xs text-slate-600 dark:text-slate-300">{incident.description}</p>
-        <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
+        <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground/70">
           <span>{incident.guard ? `${incident.guard.name}` : 'Unknown'} · {format(incident.occurredAt, 'dd MMM, HH:mm')}</span>
           <Badge variant="outline" className="text-[10px]">{incident.status}</Badge>
         </div>
@@ -141,13 +159,13 @@ function IncidentDetailDialog({ incidentId, onClose }: { incidentId: string; onC
               )}
             </div>
 
-            <div className="rounded-lg border border-slate-200/70 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/30">
-              <p className="text-sm text-slate-700 dark:text-slate-200">{incident.description}</p>
+            <div className="rounded-lg glass border border-white/10 bg-white/5 p-3">
+              <p className="text-sm text-foreground">{incident.description}</p>
             </div>
 
             {incident.photoUrls.length > 0 && (
               <div>
-                <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-slate-500"><Camera className="h-3.5 w-3.5" /> Photographic Evidence</p>
+                <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Camera className="h-3.5 w-3.5" /> Photographic Evidence</p>
                 <div className="grid grid-cols-2 gap-2">
                   {incident.photoUrls.map((url, i) => (
                     <div key={i} className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
@@ -158,9 +176,9 @@ function IncidentDetailDialog({ incidentId, onClose }: { incidentId: string; onC
               </div>
             )}
 
-            <div className="flex items-center gap-3 rounded-lg border border-slate-200/70 p-3 dark:border-slate-800">
+            <div className="flex items-center gap-3 rounded-lg glass border border-white/10 bg-white/5 p-3">
               <div className="flex-1">
-                <p className="text-xs font-medium uppercase tracking-wider text-slate-400">Update Status</p>
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground/70">Update Status</p>
                 <Select value={status} onValueChange={setStatus}>
                   <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -171,13 +189,13 @@ function IncidentDetailDialog({ incidentId, onClose }: { incidentId: string; onC
                   </SelectContent>
                 </Select>
               </div>
-              <Button onClick={() => updateMutation.mutate(status)} disabled={updateMutation.isPending || status === incident.status} className="bg-emerald-600 hover:bg-emerald-700">
+              <Button onClick={() => updateMutation.mutate(status)} disabled={updateMutation.isPending || status === incident.status} className="bg-violet-600 hover:bg-violet-700">
                 {updateMutation.isPending ? 'Saving...' : 'Save'}
               </Button>
             </div>
 
             {incident.session && (
-              <p className="text-xs text-slate-400">Reported during patrol: {incident.session.routeName}</p>
+              <p className="text-xs text-muted-foreground/70">Reported during patrol: {incident.session.routeName}</p>
             )}
           </div>
         )}

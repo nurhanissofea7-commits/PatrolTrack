@@ -41,75 +41,120 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
 }
 
+/* ─────────────────────────────────────────────────────────────
+   LIGHT MODE — kept functional (dark is default)
+   Subtle lavender-tinted white with translucent glass cards
+   ───────────────────────────────────────────────────────────── */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --radius: 0.75rem; /* 12px — softer for glass */
+
+  /* Very subtle lavender-tinted white background */
+  --background: oklch(0.985 0.004 280);
+  --foreground: oklch(0.16 0.02 280);
+
+  /* Glass cards: more translucent white */
+  --card: oklch(1 0 0 / 0.5);
+  --card-foreground: oklch(0.16 0.02 280);
+
+  /* Popover: kept more opaque for readability (dropdowns/menus need contrast) */
+  --popover: oklch(1 0 0 / 0.88);
+  --popover-foreground: oklch(0.16 0.02 280);
+
+  /* Primary: Deep Violet #6C4CEB */
+  --primary: oklch(0.52 0.22 285);
+  --primary-foreground: oklch(0.99 0 0);
+
+  /* Secondary: Soft Lavender tint */
+  --secondary: oklch(0.94 0.025 285);
+  --secondary-foreground: oklch(0.35 0.12 285);
+
+  --muted: oklch(0.96 0.008 280);
+  --muted-foreground: oklch(0.52 0.02 280);
+
+  --accent: oklch(0.93 0.035 285);
+  --accent-foreground: oklch(0.35 0.12 285);
+
+  --destructive: oklch(0.58 0.24 25);
+  --destructive-foreground: oklch(0.99 0 0);
+
+  --border: oklch(0.4 0 0 / 0.12);
+  --input: oklch(0.4 0 0 / 0.12);
+  --ring: oklch(0.52 0.22 285);
+
+  /* Chart colors — violet-forward palette */
+  --chart-1: oklch(0.52 0.22 285);  /* violet */
+  --chart-2: oklch(0.68 0.15 285);  /* lavender */
+  --chart-3: oklch(0.62 0.18 200);  /* sky */
+  --chart-4: oklch(0.65 0.18 145);  /* emerald */
+  --chart-5: oklch(0.7 0.18 60);    /* amber */
+
+  --sidebar: oklch(0.97 0.006 280 / 0.85);
+  --sidebar-foreground: oklch(0.16 0.02 280);
+  --sidebar-primary: oklch(0.52 0.22 285);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.93 0.035 285);
+  --sidebar-accent-foreground: oklch(0.35 0.12 285);
+  --sidebar-border: oklch(0.4 0 0 / 0.1);
+  --sidebar-ring: oklch(0.52 0.22 285);
 }
 
+/* ─────────────────────────────────────────────────────────────
+   DARK MODE — DEFAULT
+   Deep Navy #111327 with translucent glass surfaces
+   ───────────────────────────────────────────────────────────── */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --radius: 0.75rem;
+
+  /* Deep Navy #111327 */
+  --background: oklch(0.19 0.025 275);
+  --foreground: oklch(0.97 0.005 280);
+
+  /* Glass cards: more translucent navy */
+  --card: oklch(0.24 0.02 278 / 0.32);
+  --card-foreground: oklch(0.97 0.005 280);
+
+  --popover: oklch(0.24 0.02 278 / 0.82);
+  --popover-foreground: oklch(0.97 0.005 280);
+
+  /* Primary: Deep Violet */
+  --primary: oklch(0.6 0.22 285);
+  --primary-foreground: oklch(0.99 0 0);
+
+  /* Secondary: Soft Lavender */
+  --secondary: oklch(0.32 0.05 285 / 0.6);
+  --secondary-foreground: oklch(0.82 0.1 285);
+
+  --muted: oklch(0.27 0.02 278 / 0.5);
+  --muted-foreground: oklch(0.72 0.025 280);
+
+  --accent: oklch(0.55 0.15 285 / 0.22);
+  --accent-foreground: oklch(0.85 0.1 285);
+
+  --destructive: oklch(0.68 0.2 25);
+  --destructive-foreground: oklch(0.99 0 0);
+
+  --border: oklch(1 0 0 / 0.1);
+  --input: oklch(1 0 0 / 0.12);
+  --ring: oklch(0.6 0.22 285);
+
+  /* Chart colors */
+  --chart-1: oklch(0.62 0.22 285);  /* violet */
+  --chart-2: oklch(0.75 0.15 285);  /* lavender */
+  --chart-3: oklch(0.7 0.15 200);   /* sky */
+  --chart-4: oklch(0.7 0.18 145);   /* emerald */
+  --chart-5: oklch(0.75 0.18 60);   /* amber */
+
+  --sidebar: oklch(0.16 0.025 275 / 0.82);
+  --sidebar-foreground: oklch(0.95 0.008 280);
+  --sidebar-primary: oklch(0.65 0.22 285);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.55 0.15 285 / 0.2);
+  --sidebar-accent-foreground: oklch(0.9 0.08 285);
+  --sidebar-border: oklch(1 0 0 / 0.08);
+  --sidebar-ring: oklch(0.65 0.22 285);
 }
 
 @layer base {
@@ -118,10 +163,53 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Subtle radial gradient — gives glass cards something to refract */
+    background-image:
+      radial-gradient(ellipse 70% 50% at 15% -5%, oklch(0.52 0.18 285 / 0.06), transparent 60%),
+      radial-gradient(ellipse 60% 50% at 85% 105%, oklch(0.68 0.12 285 / 0.05), transparent 60%);
+    background-attachment: fixed;
+  }
+  .dark body {
+    background-image:
+      radial-gradient(ellipse 70% 50% at 15% -5%, oklch(0.55 0.2 285 / 0.18), transparent 60%),
+      radial-gradient(ellipse 60% 50% at 85% 105%, oklch(0.45 0.15 285 / 0.12), transparent 60%);
   }
 }
 
-/* ─── Print Styles — minimal, just hide the app UI ─── */
+/* ─── Glass utility — reusable frosted panel (stronger blur) ─── */
+@utility glass {
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+}
+
+/* ─── Light mode fix: ensure glass cards are visible ───
+   In light mode, bg-white/5 (5% opacity) is nearly invisible on a light background.
+   This override targets ONLY glass elements that use bg-white (the card pattern in
+   management views), giving them a visible background and border in light mode.
+   Dark mode is unaffected. The login screen (bg-slate-900) and SOS alert (bg-slate-950)
+   are NOT affected since they don't use bg-white. */
+:root:not(.dark) .glass[class*="bg-white"] {
+  background-color: oklch(1 0 0 / 0.82);
+  border-color: oklch(0.5 0 0 / 0.15);
+}
+
+/* Light mode: make glass borders visible on topbar/sidebar (which use bg-background/bg-sidebar,
+   not bg-white). Excludes dark-backgrounded elements like login card and SOS alert. */
+:root:not(.dark) .glass[class*="border-white"]:not([class*="bg-slate-9"]):not([class*="bg-black"]) {
+  border-color: oklch(0.5 0 0 / 0.15);
+}
+
+/* ─── Reduced motion accessibility ─── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ─── Print Styles — hide the app UI, keep content ─── */
 @media print {
   aside, header, .fixed.inset-0 {
     display: none !important;

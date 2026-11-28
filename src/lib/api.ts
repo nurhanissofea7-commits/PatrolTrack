@@ -2,6 +2,7 @@
 import type {
   Guard, PatrolRoute, Checkpoint, Schedule, PatrolSession,
   Incident, AppNotification, Announcement, AuditLog, DashboardStats, SessionUser,
+  CheckpointToken, TokenValidationResult,
 } from './types'
 
 const TOKEN_KEY = 'pt_session_token'
@@ -51,6 +52,16 @@ async function patch<T>(url: string, body?: unknown): Promise<T> {
   })
   const data = await res.json().catch(() => null)
   if (!res.ok) throw new Error((data as { error?: string })?.error || `PATCH ${url} failed: ${res.status}`)
+  return data as T
+}
+
+async function del<T>(url: string): Promise<T> {
+  const res = await fetch(url, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  })
+  const data = await res.json().catch(() => null)
+  if (!res.ok) throw new Error((data as { error?: string })?.error || `DELETE ${url} failed: ${res.status}`)
   return data as T
 }
 
@@ -122,14 +133,43 @@ export const api = {
     checkpoint: { code: string; name: string; sequence: number }
   }>('/api/verifications', body),
 
+    // checkpoint tokens (barcode verification)
+  generateToken: (checkpointId: string, patrolSessionId?: string, validityDuration?: number) =>
+    post<{ token: CheckpointToken }>('/api/checkpoint-tokens/generate', { checkpointId, patrolSessionId, validityDuration }),
+  validateToken: (token: string, checkpointId: string, patrolSessionId: string, scannerType: string, verificationMode: string) =>
+    post<TokenValidationResult>('/api/checkpoint-tokens/validate', { token, checkpointId, patrolSessionId, scannerType, verificationMode }),
+
   // incidents
   incidents: (status?: string, guardId?: string) =>
     get<{ incidents: Incident[] }>(`/api/incidents${[status && `status=${status}`, guardId && `guardId=${guardId}`].filter(Boolean).length ? '?' + [status && `status=${status}`, guardId && `guardId=${guardId}`].filter(Boolean).join('&') : ''}`),
   updateIncident: (id: string, status: string) => patch(`/api/incidents/${id}`, { status }),
 
-  // notifications
-  notifications: () => get<{ notifications: AppNotification[] }>('/api/notifications'),
+    // notifications
+  notifications: (filter?: {
+    category?: string
+    priority?: string
+    unread?: boolean
+    archived?: boolean
+    q?: string
+    limit?: number
+  }) => {
+    const params = new URLSearchParams()
+    if (filter?.category) params.set('category', filter.category)
+    if (filter?.priority) params.set('priority', filter.priority)
+    if (filter?.unread) params.set('unread', 'true')
+    if (filter?.archived) params.set('archived', 'true')
+    if (filter?.q) params.set('q', filter.q)
+    if (filter?.limit) params.set('limit', String(filter.limit))
+    const qs = params.toString()
+    return get<{ notifications: AppNotification[]; counts: { total: number; unread: number; critical: number; archived: number } }>(
+      `/api/notifications${qs ? '?' + qs : ''}`
+    )
+  },
   markRead: (id: string) => patch(`/api/notifications/${id}/read`),
+  markAllRead: (ids?: string[]) => post<{ ok: boolean; marked: number }>('/api/notifications/read-all', { ids: ids ?? [] }),
+  archiveNotification: (id: string) => patch(`/api/notifications/${id}/archive`),
+  unarchiveNotification: (id: string) => patch(`/api/notifications/${id}/unarchive`),
+  deleteNotification: (id: string) => del(`/api/notifications/${id}`),
 
     // emergency
   emergency: () => get<{ alerts: { id: string; guardId: string; guardName: string; lat: number; lng: number; accuracy: number; locationLabel: string | null; status: string; message: string | null; acknowledgedAt: string | null; resolvedAt: string | null; createdAt: string }[] }>('/api/emergency'),
@@ -163,6 +203,32 @@ export const api = {
   createUser: (body: Record<string, unknown>) => post('/api/users', body),
   updateUser: (id: string, body: Record<string, unknown>) => patch(`/api/users/${id}`, body),
   resetPassword: (id: string, password: string) => post(`/api/users/${id}/reset-password`, { password }),
+
+    // notices (supervisor only) — email notices to faculty/department heads
+  notices: () => get<{ notices: NoticeRecord[] }>('/api/notices'),
+  createNotice: async (data: { title: string; description: string; document: File; recipientIds?: string[] }) => {
+    const formData = new FormData()
+    formData.append('title', data.title)
+    formData.append('description', data.description)
+    formData.append('document', data.document)
+    if (data.recipientIds && data.recipientIds.length > 0) {
+      data.recipientIds.forEach((id) => formData.append('recipientIds[]', id))
+    }
+    const res = await fetch('/api/notices', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: formData,
+    })
+    const json = await res.json().catch(() => null)
+    if (!res.ok) throw new Error((json as { error?: string })?.error || `Failed to send notice: ${res.status}`)
+    return json as { notice: NoticeRecord; sentTo: string[]; failed: string[]; errors: string[] }
+  },
+
+  // notice recipients (supervisor only) — manage faculty/department head email list
+  noticeRecipients: () => get<{ recipients: NoticeRecipientRecord[] }>('/api/notice-recipients'),
+  createNoticeRecipient: (body: { name: string; email: string; role: string; department?: string }) =>
+    post<{ recipient: NoticeRecipientRecord }>('/api/notice-recipients', body),
+  deleteNoticeRecipient: (id: string) => del<{ success: boolean }>(`/api/notice-recipients/${id}`),
 }
 
 export interface UserSummary {
@@ -178,6 +244,29 @@ export interface UserSummary {
   createdAt: string
   guard: { id: string; employeeId: string; rank: string; shift: string; supervisor: { id: string; name: string } | null } | null
   supervisor: { id: string; department: string } | null
+}
+
+export interface NoticeRecord {
+  id: string
+  title: string
+  description: string
+  documentUrl: string
+  documentName: string
+  sentById: string
+  sentByName: string
+  recipientCount: number
+  status: string  // SENT | PARTIAL | FAILED
+  errorMessage: string | null
+  createdAt: string
+}
+
+export interface NoticeRecipientRecord {
+  id: string
+  name: string
+  email: string
+  role: string  // FACULTY_HEAD | DEPARTMENT_HEAD
+  department: string | null
+  createdAt: string
 }
 
 // Re-export Verification type for the api.patrol return

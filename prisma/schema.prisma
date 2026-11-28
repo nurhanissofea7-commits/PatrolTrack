@@ -302,3 +302,31 @@ model SystemSetting {
   value         String
   updatedAt     DateTime @updatedAt
 }
+
+// ─── Notice (email notices sent by supervisors to faculty/department heads) ──
+model Notice {
+  id            String   @id @default(cuid())
+  title         String
+  description   String
+  documentUrl   String
+  documentName  String
+  sentById      String
+  sentByName    String
+  recipientCount Int     @default(0)
+  status        String   @default("SENT") // SENT | PARTIAL | FAILED
+  errorMessage  String?
+  createdAt     DateTime @default(now())
+
+  @@map("notices")
+}
+
+model NoticeRecipient {
+  id          String   @id @default(cuid())
+  name        String
+  email       String   @unique
+  role        String   // FACULTY_HEAD | DEPARTMENT_HEAD
+  department  String?
+  createdAt   DateTime @default(now())
+
+  @@map("notice_recipients")
+}

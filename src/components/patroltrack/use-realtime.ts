@@ -11,6 +11,7 @@ interface RealtimeState {
   notification: any | null
   clearSos: () => void
   clearCheckpointUpdate: () => void
+  clearNotification: () => void
   pushPosition: (pos: Partial<LiveGuard> & { guardId: string }) => void
   activateSos: (data: { guardId: string; guardName: string; lat: number; lng: number; accuracy: number; locationLabel?: string; message?: string }) => void
   broadcastNotification: (data: { type: string; title: string; message: string; priority?: string }) => void
@@ -74,6 +75,7 @@ export function useRealtime(): RealtimeState {
 
   const clearSos = useCallback(() => setSosAlert(null), [])
   const clearCheckpointUpdate = useCallback(() => setCheckpointUpdate(null), [])
+  const clearNotification = useCallback(() => setNotification(null), [])
 
   return {
     connected,
@@ -83,6 +85,7 @@ export function useRealtime(): RealtimeState {
     notification,
     clearSos,
     clearCheckpointUpdate,
+    clearNotification,
     pushPosition,
     activateSos,
     broadcastNotification,

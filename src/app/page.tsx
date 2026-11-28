@@ -5,6 +5,7 @@ import { api } from '@/lib/api'
 import { AppShell, type ViewId } from '@/components/patroltrack/app-shell'
 import { useRealtime } from '@/components/patroltrack/use-realtime'
 import { GuardMode } from '@/components/patroltrack/guard-mode'
+import { SOSAlert } from '@/components/patroltrack/sos-alert'
 import { DashboardView } from '@/components/patroltrack/views/dashboard'
 import { LiveTrackingView } from '@/components/patroltrack/views/live-tracking'
 import { PatrolsView } from '@/components/patroltrack/views/patrols'
@@ -18,71 +19,39 @@ import { NotificationsView } from '@/components/patroltrack/views/notifications'
 import { AuditView } from '@/components/patroltrack/views/audit'
 import { UsersView } from '@/components/patroltrack/views/users'
 import { SettingsView } from '@/components/patroltrack/views/settings'
+import { NoticeView } from '@/components/patroltrack/views/notice'
 import { toast } from 'sonner'
-import { SOSAlert } from '@/components/patroltrack/sos-alert'
 
 export default function Home() {
-  const [sosAlert, setSosAlert] = React.useState<any | null>(null)
   const [view, setView] = React.useState<ViewId>('dashboard')
   const [guardModeOpen, setGuardModeOpen] = React.useState(false)
+  const [schedulesInitialFilter, setSchedulesInitialFilter] = React.useState<'all' | 'IN_PROGRESS' | 'SCHEDULED' | 'COMPLETED' | 'MISSED' | undefined>(undefined)
   const qc = useQueryClient()
 
   const { data: meData, isLoading: meLoading } = useQuery({ queryKey: ['me'], queryFn: api.me })
   const user = meData?.user
 
   const { data: notifData } = useQuery({ queryKey: ['notifications'], queryFn: api.notifications, enabled: !!user })
-        // Poll for active SOS alerts every 2 seconds (works on Vercel without Socket.IO)
-  const { data: emergencyData } = useQuery({
-    queryKey: ['emergency'],
-    queryFn: api.emergency,
-    refetchInterval: 2000, 
-    enabled: !!user && user.role !== 'GUARD',
-  })
-
-  // Watch for NEW SOS alerts only (ignore old ones on page load/refresh)
-  const knownAlertIdsRef = React.useRef<Set<string>>(new Set())
-  const isInitializedRef = React.useRef(false)
-
-  React.useEffect(() => {
-    const activeAlerts = emergencyData?.alerts?.filter((a: any) => a.status === 'ACTIVE') || []
-    
-    // On the very first fetch, record all existing alerts so we don't trigger them
-    if (!isInitializedRef.current) {
-      activeAlerts.forEach((a: any) => knownAlertIdsRef.current.add(a.id))
-      isInitializedRef.current = true
-      return
-    }
-
-    // On subsequent fetches, look for alerts we haven't seen before
-    for (const alert of activeAlerts) {
-      if (!knownAlertIdsRef.current.has(alert.id)) {
-        knownAlertIdsRef.current.add(alert.id)
-        setSosAlert({
-          id: alert.id,
-          guardName: alert.guardName,
-          lat: alert.lat,
-          lng: alert.lng,
-          accuracy: alert.accuracy,
-          locationLabel: alert.locationLabel,
-          timestamp: new Date(alert.createdAt).getTime(),
-        })
-        break // Only show one popup at a time
-      }
-    }
-  }, [emergencyData])
   const unreadCount = notifData?.notifications.filter((n) => !n.read).length ?? 0
 
   const realtime = useRealtime()
 
+  // Toast on incoming SOS
+  React.useEffect(() => {
+    if (realtime.sosAlert) {
+      toast.error(`🚨 EMERGENCY SOS — ${realtime.sosAlert.guardName}`, { description: realtime.sosAlert.locationLabel ?? 'Unknown location' })
+      realtime.clearSos()
+    }
+  }, [realtime.sosAlert, realtime.clearSos])
 
   // Toast on incoming notification
   React.useEffect(() => {
     if (realtime.notification) {
       toast(realtime.notification.title, { description: realtime.notification.message })
       qc.invalidateQueries({ queryKey: ['notifications'] })
-      realtime.clearCheckpointUpdate()
+      realtime.clearNotification()
     }
-  }, [realtime.notification, qc, realtime.clearCheckpointUpdate])
+  }, [realtime.notification, qc, realtime.clearNotification])
 
   const handleLogout = async () => {
     await api.logout()
@@ -94,7 +63,7 @@ export default function Home() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-emerald-500" />
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-violet-500" />
           <p className="text-sm text-slate-500">Loading PatrolTrack…</p>
         </div>
       </div>
@@ -107,7 +76,7 @@ export default function Home() {
 
   // Security guards get the mobile app interface directly — no supervisor dashboard.
   if (user.role === 'GUARD') {
-    return <GuardMode onSignOut={handleLogout} />
+    return <GuardMode onSignOut={handleLogout} onSOS={realtime.activateSos} />
   }
 
   return (
@@ -119,41 +88,39 @@ export default function Home() {
         unreadCount={unreadCount}
         onLogout={handleLogout}
         onOpenGuardApp={() => setGuardModeOpen(true)}
+        connected={realtime.connected}
       >
-        {view === 'dashboard' && <DashboardView liveGuards={realtime.liveGuards} onSelectGuard={() => setView('live')} onNavigate={(v) => setView(v as any)} />}
+        {view === 'dashboard' && <DashboardView liveGuards={realtime.liveGuards} onSelectGuard={() => setView('live')} onNavigate={(v) => {
+          if (v === 'schedules') {
+            setSchedulesInitialFilter('IN_PROGRESS')
+          } else {
+            setSchedulesInitialFilter(undefined)
+          }
+          setView(v as any)
+        }} />}
         {view === 'live' && <LiveTrackingView liveGuards={realtime.liveGuards} sosAlert={realtime.sosAlert} />}
         {view === 'patrols' && <PatrolsView />}
-        {view === 'schedules' && <SchedulesView />}
+        {view === 'schedules' && <SchedulesView initialFilter={schedulesInitialFilter} />}
         {view === 'checkpoints' && <CheckpointsView currentUser={user} />}
         {view === 'guards' && <GuardsView />}
         {view === 'incidents' && <IncidentsView />}
         {view === 'reports' && <ReportsView />}
         {view === 'analytics' && <AnalyticsView />}
-        {view === 'notifications' && <NotificationsView />}
+        {view === 'notifications' && <NotificationsView onNavigate={(v) => setView(v as any)} />}
         {view === 'audit' && user.role === 'ADMIN' && <AuditView />}
         {view === 'users' && user.role === 'ADMIN' && <UsersView currentUser={user} />}
         {view === 'settings' && user.role === 'ADMIN' && <SettingsView user={user} />}
         {view === 'settings' && user.role !== 'ADMIN' && (
           <div className="p-6 text-center text-sm text-slate-500">Settings are only available to administrators.</div>
         )}
+        {view === 'notice' && (user.role === 'SUPERVISOR' || user.role === 'ADMIN') && <NoticeView currentUser={user} />}
+        {view === 'notice' && user.role !== 'SUPERVISOR' && user.role !== 'ADMIN' && (
+          <div className="p-6 text-center text-sm text-slate-500">Notice management is only available to supervisors.</div>
+        )}
       </AppShell>
 
-             {/* Real-time SOS Alert Popup */}
-      <SOSAlert 
-        alert={sosAlert || realtime.sosAlert} 
-        onDismiss={async () => {
-          const alertToDismiss = sosAlert || realtime.sosAlert
-          if (alertToDismiss?.id) {
-            try {
-              await api.resolveSOS(alertToDismiss.id, 'RESOLVED')
-            } catch (e) {
-              console.error('Failed to resolve SOS in database', e)
-            }
-          }
-          setSosAlert(null)
-          realtime.clearSos()
-        }} 
-      />
+      {/* Real-time SOS Alert Popup */}
+      <SOSAlert alert={realtime.sosAlert} onDismiss={realtime.clearSos} />
 
       {guardModeOpen && <GuardMode onClose={() => setGuardModeOpen(false)} onSOS={realtime.activateSos} />}
     </>
@@ -214,10 +181,10 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
   ]
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950/40 p-4">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-violet-950/50 p-4">
       {/* ─── Background effects ─── */}
-      <div className="absolute left-1/4 top-1/4 h-96 w-96 animate-pulse rounded-full bg-emerald-500/10 blur-[120px]" />
-      <div className="absolute bottom-1/4 right-1/4 h-96 w-96 animate-pulse rounded-full bg-sky-500/10 blur-[120px]" style={{ animationDelay: '2s' }} />
+      <div className="absolute left-1/4 top-1/4 h-96 w-96 animate-pulse rounded-full bg-violet-600/15 blur-[120px]" />
+      <div className="absolute bottom-1/4 right-1/4 h-96 w-96 animate-pulse rounded-full bg-fuchsia-600/10 blur-[120px]" style={{ animationDelay: '2s' }} />
       <div
         className="absolute inset-0 opacity-[0.04]"
         style={{
@@ -237,9 +204,9 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
             <div>
               <div className="mb-8 flex items-center gap-3">
                 <div className="relative">
-                  <div className="absolute inset-0 animate-ping rounded-xl bg-emerald-500/30" style={{ animationDuration: '3s' }} />
-                  <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-600 shadow-2xl shadow-emerald-500/40">
-                    <svg className="h-8 w-8 text-slate-950" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+                  <div className="absolute inset-0 animate-ping rounded-xl bg-violet-500/30" style={{ animationDuration: '3s' }} />
+                  <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-400 via-violet-500 to-fuchsia-600 shadow-2xl shadow-violet-500/40">
+                    <svg className="h-8 w-8 text-white" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" />
                       <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4" strokeWidth={3} />
                     </svg>
@@ -247,13 +214,13 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
                 </div>
                 <div>
                   <h1 className="text-3xl font-bold tracking-tight text-white">PatrolTrack</h1>
-                  <p className="text-xs text-emerald-400/80">Security Guard Patrol System</p>
+                  <p className="text-xs text-violet-300/80">Security Guard Patrol System</p>
                 </div>
               </div>
 
               <h2 className="mb-4 text-4xl font-bold leading-tight text-white">
                 Smarter Security<br />
-                <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-sky-400 bg-clip-text text-transparent">Patrol Management</span>
+                <span className="bg-gradient-to-r from-violet-400 via-violet-300 to-fuchsia-400 bg-clip-text text-transparent">Patrol Management</span>
               </h2>
               <p className="max-w-md text-sm leading-relaxed text-slate-400">
                 Replace paper-based patrols with a centralized digital system. Verified checkpoint attendance, live GPS tracking, incident reporting, and patrol analytics — all in one secure platform.
@@ -267,12 +234,12 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
                   <button
                     key={i}
                     onClick={() => setActiveFeature(i)}
-                    className={`h-1.5 rounded-full transition-all ${i === activeFeature ? 'w-8 bg-emerald-400' : 'w-1.5 bg-slate-700 hover:bg-slate-600'}`}
+                    className={`h-1.5 rounded-full transition-all ${i === activeFeature ? 'w-8 bg-violet-400' : 'w-1.5 bg-slate-700 hover:bg-slate-600'}`}
                   />
                 ))}
               </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 backdrop-blur-sm">
-                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+              <div className="rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-xl">
+                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/15 text-violet-400">
                   {features[activeFeature].icon === 'camera' && <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" /><path strokeLinecap="round" strokeLinejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" /></svg>}
                   {features[activeFeature].icon === 'location' && <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>}
                   {features[activeFeature].icon === 'alert' && <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>}
@@ -282,6 +249,7 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
                 <p className="mt-1 text-sm text-slate-400">{features[activeFeature].desc}</p>
               </div>
             </div>
+
           </div>
 
           {/* ════════════════════════════════════════════════════════════════════
@@ -292,9 +260,9 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
               {/* Mobile logo (only shows on small screens) */}
               <div className="mb-8 flex flex-col items-center text-center lg:hidden">
                 <div className="relative mb-3">
-                  <div className="absolute inset-0 animate-ping rounded-2xl bg-emerald-500/30" />
-                  <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 shadow-lg shadow-emerald-500/40">
-                    <svg className="h-9 w-9 text-slate-950" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" /></svg>
+                  <div className="absolute inset-0 animate-ping rounded-2xl bg-violet-500/30" />
+                  <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-400 to-violet-600 shadow-lg shadow-violet-500/40">
+                    <svg className="h-9 w-9 text-white" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" /></svg>
                   </div>
                 </div>
                 <h1 className="text-2xl font-bold text-white">PatrolTrack</h1>
@@ -302,7 +270,7 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
               </div>
 
               {/* Glassmorphism login card */}
-              <div className="relative rounded-2xl border border-slate-800/80 bg-slate-900/60 p-6 shadow-2xl backdrop-blur-xl">
+              <div className="glass relative rounded-2xl border border-white/10 bg-slate-900/40 p-6 shadow-2xl">
                 <div className="mb-6">
                   <h2 className="text-xl font-bold text-white">Welcome back</h2>
                   <p className="mt-1 text-xs text-slate-500">Sign in to access your dashboard</p>
@@ -312,7 +280,7 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">Email</label>
                     <div className="group relative">
-                      <svg className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-emerald-400" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                      <svg className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-violet-400" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
                       <input
                         type="email"
                         value={email}
@@ -320,21 +288,21 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
                         placeholder="you@patroltrack.io"
                         required
                         autoFocus
-                        className="h-12 w-full rounded-xl border border-slate-700 bg-slate-800/50 pl-11 pr-4 text-sm text-white placeholder:text-slate-500 transition-all focus:border-emerald-500 focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                        className="h-12 w-full rounded-xl border border-white/10 bg-white/5 pl-11 pr-4 text-sm text-white placeholder:text-slate-500 transition-all focus:border-violet-500 focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
                       />
                     </div>
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">Password</label>
                     <div className="group relative">
-                      <svg className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-emerald-400" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+                      <svg className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-violet-400" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
                       <input
                         type={showPassword ? 'text' : 'password'}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
                         required
-                        className="h-12 w-full rounded-xl border border-slate-700 bg-slate-800/50 pl-11 pr-11 text-sm text-white placeholder:text-slate-500 transition-all focus:border-emerald-500 focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                        className="h-12 w-full rounded-xl border border-white/10 bg-white/5 pl-11 pr-11 text-sm text-white placeholder:text-slate-500 transition-all focus:border-violet-500 focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
                       />
                       <button
                         type="button"
@@ -360,7 +328,7 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
                   <button
                     type="submit"
                     disabled={loading || !email || !password}
-                    className="group relative flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-sm font-bold text-white shadow-lg shadow-emerald-500/25 transition-all hover:scale-[1.02] hover:shadow-emerald-500/40 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="group relative flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-violet-500 to-violet-600 text-sm font-bold text-white shadow-lg shadow-violet-500/30 transition-all hover:scale-[1.02] hover:shadow-violet-500/50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
                     {loading ? (
@@ -379,9 +347,9 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
 
                 {/* Divider */}
                 <div className="my-5 flex items-center gap-3">
-                  <span className="h-px flex-1 bg-slate-800" />
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-600">Quick Access</span>
-                  <span className="h-px flex-1 bg-slate-800" />
+                  <span className="h-px flex-1 bg-white/10" />
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Quick Access</span>
+                  <span className="h-px flex-1 bg-white/10" />
                 </div>
 
                 {/* Demo accounts */}
@@ -394,7 +362,7 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
                         key={a.email}
                         onClick={() => { setEmail(a.email); setPassword(a.password); setError(null); setSelectedRole(a.role) }}
                         className={`group flex w-full items-center gap-3 rounded-xl border p-2.5 text-left transition-all hover:scale-[1.02] ${
-                          isSelected ? `${c.border} ${c.bg}` : 'border-slate-800 bg-slate-900/50 hover:border-slate-700'
+                          isSelected ? `${c.border} ${c.bg}` : 'border-white/10 bg-white/5 hover:border-white/20'
                         }`}
                       >
                         <div className={`flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br ${c.gradient} shadow-md transition-transform group-hover:scale-110`}>
@@ -406,7 +374,7 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
                           <p className="text-xs font-semibold text-white">{a.role}</p>
                           <p className="text-[10px] text-slate-500">{a.desc}</p>
                         </div>
-                        <span className="rounded-md bg-slate-950/60 px-1.5 py-0.5 font-mono text-[9px] text-slate-400">{a.password}</span>
+                        <span className="rounded-md bg-slate-950/50 px-1.5 py-0.5 font-mono text-[9px] text-slate-400 ring-1 ring-white/5">{a.password}</span>
                       </button>
                     )
                   })}

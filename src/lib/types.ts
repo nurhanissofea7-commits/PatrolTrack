@@ -160,6 +160,17 @@ export interface Incident {
   session: { id: string; routeName: string } | null
 }
 
+export type NotificationType =
+  | 'SOS' | 'INCIDENT' | 'MISSED_CHECKPOINT' | 'LATE_CHECKPOINT'
+  | 'INVALID_VERIFICATION' | 'SUSPICIOUS' | 'PATROL_STARTING' | 'PATROL_COMPLETE'
+  | 'GUARD_OFFLINE' | 'ANNOUNCEMENT'
+  | 'USER_LOGIN' | 'LOGIN_FAILED' | 'USER_MODIFY' | 'USER_CREATE'
+  | 'SCHEDULE_CREATE' | 'SETTINGS_UPDATE'
+
+export type NotificationPriority = 'CRITICAL' | 'HIGH' | 'NORMAL' | 'LOW'
+
+export type NotificationCategory = 'emergency' | 'warning' | 'information' | 'success'
+
 export interface AppNotification {
   id: string
   type: string
@@ -170,6 +181,9 @@ export interface AppNotification {
   audience: string
   relatedId: string | null
   createdAt: string
+  archived?: boolean
+  archivedAt?: string | null
+  category?: string | null
 }
 
 export interface Announcement {
@@ -228,4 +242,30 @@ export interface LiveGuard {
   routeName: string | null
   battery: number
   lastUpdate: number
+}
+
+// ─── Barcode Checkpoint Token ───────────────────────────────────────────────
+export interface CheckpointToken {
+  id: string
+  token: string
+  checkpointId: string
+  patrolSessionId: string | null
+  guardId: string | null
+  createdAt: string
+  expiresAt: string
+  scannedAt: string | null
+  usedAt: string | null
+  revokedAt: string | null
+  status: 'ACTIVE' | 'SCANNED' | 'USED' | 'EXPIRED' | 'REVOKED'
+  verificationMode: 'REAL' | 'SIMULATION'
+}
+
+export interface TokenValidationResult {
+  valid: boolean
+  errorCode?: 'INVALID_TOKEN' | 'TOKEN_EXPIRED' | 'TOKEN_ALREADY_USED' | 'WRONG_CHECKPOINT' | 'PATROL_NOT_ACTIVE' | 'UNAUTHORIZED_GUARD' | 'CHECKPOINT_NOT_ASSIGNED' | 'TOKEN_REVOKED' | 'NETWORK_ERROR'
+  message: string
+  tokenId?: string
+  checkpointId?: string
+  scanTimestamp?: string
+  verificationMode?: string
 }

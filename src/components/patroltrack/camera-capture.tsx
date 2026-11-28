@@ -52,7 +52,7 @@ export function CameraCapture({ onCapture, checkpointCode }: CameraCaptureProps)
   const capture = () => {
     if (status !== 'live' || !videoRef.current || !canvasRef.current) {
       // Simulated capture fallback
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="#0f172a"/><text x="320" y="240" text-anchor="middle" font-family="monospace" font-size="20" fill="#10b981">CAPTURED · ${checkpointCode ?? 'CP'}</text><text x="320" y="270" text-anchor="middle" font-family="monospace" font-size="12" fill="#94a3b8">${new Date().toISOString().slice(0,19).replace('T',' ')}</text></svg>`
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="#0f172a"/><text x="320" y="240" text-anchor="middle" font-family="monospace" font-size="20" fill="#8b5cf6">CAPTURED · ${checkpointCode ?? 'CP'}</text><text x="320" y="270" text-anchor="middle" font-family="monospace" font-size="12" fill="#94a3b8">${new Date().toISOString().slice(0,19).replace('T',' ')}</text></svg>`
       const url = `data:image/svg+xml;base64,${btoa(svg)}`
       setCaptured(url)
       setStatus('captured')
@@ -67,7 +67,7 @@ export function CameraCapture({ onCapture, checkpointCode }: CameraCaptureProps)
     // Add timestamp overlay
     ctx.fillStyle = 'rgba(0,0,0,0.6)'
     ctx.fillRect(0, canvas.height - 40, canvas.width, 40)
-    ctx.fillStyle = '#10b981'
+    ctx.fillStyle = '#8b5cf6'
     ctx.font = '16px monospace'
     ctx.fillText(`${checkpointCode ?? 'CP'} · ${new Date().toISOString().slice(0, 19).replace('T', ' ')}`, 12, canvas.height - 14)
     const url = canvas.toDataURL('image/jpeg', 0.7)
@@ -82,7 +82,7 @@ export function CameraCapture({ onCapture, checkpointCode }: CameraCaptureProps)
 
   return (
     <div className="space-y-3">
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-slate-950 ring-1 ring-slate-700">
+      <div className="glass relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-slate-950 ring-1 ring-white/10">
         {status === 'live' && (
           <video ref={videoRef} className="h-full w-full object-cover" playsInline muted />
         )}
@@ -103,13 +103,13 @@ export function CameraCapture({ onCapture, checkpointCode }: CameraCaptureProps)
           </div>
         )}
         <canvas ref={canvasRef} className="hidden" />
-        {/* Viewfinder overlay */}
+        {/* Viewfinder overlay — violet accents */}
         {status === 'live' && (
           <div className="pointer-events-none absolute inset-0">
-            <div className="absolute inset-8 rounded-lg border-2 border-emerald-400/60" />
-            <div className="absolute left-1/2 top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-emerald-400/80" />
-            <div className="absolute bottom-2 left-2 rounded bg-emerald-500/80 px-1.5 py-0.5 font-mono text-[9px] text-white">REC · {checkpointCode ?? 'CP'}</div>
-            <div className="absolute bottom-2 right-2 rounded bg-slate-950/80 px-1.5 py-0.5 font-mono text-[9px] text-emerald-400">{new Date().toISOString().slice(11, 19)}</div>
+            <div className="absolute inset-8 rounded-lg border-2 border-violet-400/60" />
+            <div className="absolute left-1/2 top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-violet-400/80" />
+            <div className="absolute bottom-2 left-2 rounded bg-violet-500/80 px-1.5 py-0.5 font-mono text-[9px] text-white">REC · {checkpointCode ?? 'CP'}</div>
+            <div className="absolute bottom-2 right-2 rounded bg-slate-950/80 px-1.5 py-0.5 font-mono text-[9px] text-violet-400">{new Date().toISOString().slice(11, 19)}</div>
           </div>
         )}
       </div>
@@ -119,12 +119,12 @@ export function CameraCapture({ onCapture, checkpointCode }: CameraCaptureProps)
           <Button variant="outline" className="flex-1" onClick={retake}>
             <RefreshCw className="mr-1.5 h-4 w-4" /> Retake
           </Button>
-          <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700" onClick={() => captured && onCapture(captured)}>
+          <Button className="flex-1 bg-violet-600 hover:bg-violet-700" onClick={() => captured && onCapture(captured)}>
             <Check className="mr-1.5 h-4 w-4" /> Use Photo
           </Button>
         </div>
       ) : (
-        <Button onClick={capture} className="w-full bg-emerald-600 hover:bg-emerald-700" disabled={status === 'starting' || status === 'idle'}>
+        <Button onClick={capture} className="w-full bg-violet-600 hover:bg-violet-700" disabled={status === 'starting' || status === 'idle'}>
           <Camera className="mr-1.5 h-4 w-4" /> {status === 'denied' ? 'Simulate Capture' : 'Capture Photo'}
         </Button>
       )}

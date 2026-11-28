@@ -17,22 +17,27 @@ export function StatCard({
   hint?: string
 }) {
   const tones: Record<string, { bg: string; text: string; ring: string }> = {
-    emerald: { bg: 'bg-emerald-500/10', text: 'text-emerald-600 dark:text-emerald-400', ring: 'ring-emerald-500/20' },
-    amber: { bg: 'bg-amber-500/10', text: 'text-amber-600 dark:text-amber-400', ring: 'ring-amber-500/20' },
-    rose: { bg: 'bg-rose-500/10', text: 'text-rose-600 dark:text-rose-400', ring: 'ring-rose-500/20' },
-    sky: { bg: 'bg-sky-500/10', text: 'text-sky-600 dark:text-sky-400', ring: 'ring-sky-500/20' },
-    violet: { bg: 'bg-violet-500/10', text: 'text-violet-600 dark:text-violet-400', ring: 'ring-violet-500/20' },
-    slate: { bg: 'bg-slate-500/10', text: 'text-slate-600 dark:text-slate-300', ring: 'ring-slate-500/20' },
+    emerald: { bg: 'bg-emerald-500/15', text: 'text-emerald-600 dark:text-emerald-400', ring: 'ring-emerald-500/25' },
+    amber: { bg: 'bg-amber-500/15', text: 'text-amber-600 dark:text-amber-400', ring: 'ring-amber-500/25' },
+    rose: { bg: 'bg-rose-500/15', text: 'text-rose-600 dark:text-rose-400', ring: 'ring-rose-500/25' },
+    sky: { bg: 'bg-sky-500/15', text: 'text-sky-600 dark:text-sky-400', ring: 'ring-sky-500/25' },
+    violet: { bg: 'bg-violet-500/15', text: 'text-violet-600 dark:text-violet-400', ring: 'ring-violet-500/25' },
+    slate: { bg: 'bg-slate-500/15', text: 'text-slate-600 dark:text-slate-300', ring: 'ring-slate-500/25' },
   }
   const t = tones[tone]
   return (
-    <Card className={cn('relative overflow-hidden border-slate-200/70 dark:border-slate-800')}>
+    <Card className={cn(
+      'glass relative overflow-hidden border-white/10 dark:border-white/5',
+      'shadow-lg shadow-black/5 dark:shadow-black/20',
+      'transition-all duration-300 hover:shadow-xl hover:shadow-violet-500/10 dark:hover:shadow-violet-500/5',
+      'hover:-translate-y-0.5'
+    )}>
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</p>
-            <p className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">{value}</p>
-            {sub && <p className="text-xs text-slate-500 dark:text-slate-400">{sub}</p>}
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
+            <p className="text-2xl font-bold tracking-tight text-foreground">{value}</p>
+            {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
           </div>
           <div className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1', t.bg, t.ring)}>
             <Icon className={cn('h-5 w-5', t.text)} />
@@ -45,7 +50,7 @@ export function StatCard({
             ) : (
               <span className="flex items-center gap-1 font-medium text-rose-600 dark:text-rose-400"><TrendingDown className="h-3 w-3" /> trending down</span>
             ))}
-            {hint && <span className="text-slate-400">{hint}</span>}
+            {hint && <span className="text-muted-foreground">{hint}</span>}
           </div>
         )}
       </CardContent>
@@ -64,7 +69,11 @@ export function SectionCard({
   bodyClassName?: string
 }) {
   return (
-    <Card className={cn('border-slate-200/70 dark:border-slate-800', className)}>
+    <Card className={cn(
+      'glass border-white/10 dark:border-white/5',
+      'shadow-lg shadow-black/5 dark:shadow-black/20',
+      className
+    )}>
       {(title || action) && (
         <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 pb-3">
           <div className="space-y-0.5">
@@ -83,7 +92,7 @@ export function LoadingState({ rows = 4 }: { rows?: number }) {
   return (
     <div className="space-y-3">
       {Array.from({ length: rows }).map((_, i) => (
-        <Skeleton key={i} className="h-16 w-full" />
+        <Skeleton key={i} className="h-16 w-full rounded-xl" />
       ))}
     </div>
   )
@@ -97,12 +106,12 @@ export function EmptyState({ icon: Icon, title, description, action }: {
 }) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
-      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800">
-        <Icon className="h-6 w-6 text-slate-400" />
+      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-violet-500/10 ring-1 ring-violet-500/20">
+        <Icon className="h-6 w-6 text-violet-500 dark:text-violet-400" />
       </div>
       <div>
-        <p className="font-medium text-slate-700 dark:text-slate-200">{title}</p>
-        {description && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{description}</p>}
+        <p className="font-medium text-foreground">{title}</p>
+        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
       {action}
     </div>

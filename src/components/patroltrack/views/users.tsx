@@ -20,11 +20,12 @@ import { Users, UserPlus, UserCog, KeyRound, ShieldBan, ShieldCheck, Mail, Phone
 import { cn } from '@/lib/utils'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
+import { useAutoRefresh, RefreshControl } from '@/lib/use-auto-refresh'
 import type { SessionUser } from '@/lib/types'
 
 const ROLE_COLORS: Record<string, string> = {
   ADMIN: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
-  SUPERVISOR: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+  SUPERVISOR: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
   GUARD: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
 }
 
@@ -37,7 +38,11 @@ export function UsersView({ currentUser }: { currentUser: SessionUser }) {
   const [editUser, setEditUser] = React.useState<UserSummary | null>(null)
   const [resetUser, setResetUser] = React.useState<UserSummary | null>(null)
 
-  const { data, isLoading } = useQuery({ queryKey: ['users'], queryFn: api.users })
+  // Auto-refresh: 30 second default, invalidates users list
+  const autoRefresh = useAutoRefresh('users', 30000, ['users'])
+  const refreshInterval = autoRefresh.isEnabled ? autoRefresh.intervalMs as number : false
+
+  const { data, isLoading } = useQuery({ queryKey: ['users'], queryFn: api.users, refetchInterval: refreshInterval })
   const users = data?.users ?? []
 
   const filtered = users.filter((u) => {
@@ -61,11 +66,22 @@ export function UsersView({ currentUser }: { currentUser: SessionUser }) {
   return (
     <div className="space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight">User Management</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Manage accounts, roles and permissions.</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <div>
+            <h2 className="text-xl font-bold tracking-tight">User Management</h2>
+            <p className="text-sm text-muted-foreground">Manage accounts, roles and permissions.</p>
+          </div>
+          <RefreshControl
+            intervalMs={autoRefresh.intervalMs}
+            onIntervalChange={autoRefresh.updateInterval}
+            onManualRefresh={autoRefresh.manualRefresh}
+            lastUpdated={autoRefresh.lastUpdated}
+            isRefreshing={autoRefresh.isRefreshing}
+            connectionOk={autoRefresh.connectionOk}
+            isEnabled={autoRefresh.isEnabled}
+          />
         </div>
-        <Button onClick={() => setCreateOpen(true)} className="bg-emerald-600 hover:bg-emerald-700">
+        <Button onClick={() => setCreateOpen(true)} className="bg-violet-600 hover:bg-violet-700">
           <UserPlus className="mr-1.5 h-4 w-4" /> Add User
         </Button>
       </div>
@@ -73,7 +89,7 @@ export function UsersView({ currentUser }: { currentUser: SessionUser }) {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
         <StatCard label="Total Users" value={counts.total} icon={Users} tone="slate" />
         <StatCard label="Admins" value={counts.admins} icon={ShieldCheck} tone="violet" />
-        <StatCard label="Supervisors" value={counts.supervisors} icon={Users} tone="emerald" />
+        <StatCard label="Supervisors" value={counts.supervisors} icon={Users} tone="violet" />
         <StatCard label="Guards" value={counts.guards} icon={Users} tone="sky" />
         <StatCard label="Disabled" value={counts.disabled} icon={ShieldBan} tone="rose" />
         <StatCard label="Locked" value={counts.locked} icon={ShieldBan} tone="amber" />
@@ -82,7 +98,7 @@ export function UsersView({ currentUser }: { currentUser: SessionUser }) {
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/70" />
           <Input
             placeholder="Search by name, email or employee ID..."
             value={search}
@@ -108,7 +124,7 @@ export function UsersView({ currentUser }: { currentUser: SessionUser }) {
       ) : (
         <SectionCard bodyClassName="p-0">
           <ScrollArea className="h-[560px]">
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="divide-y divide-slate-200 dark:divide-slate-800">
               {filtered.map((u) => (
                 <UserRow
                   key={u.id}
@@ -155,10 +171,10 @@ function UserRow({ user, isSelf, onEdit, onReset }: {
       <GuardAvatar name={user.name} color={user.avatarColor} size="md" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{user.name}</p>
-          {isSelf && <Badge variant="outline" className="text-[9px] text-slate-500">YOU</Badge>}
+          <p className="truncate text-sm font-semibold text-foreground">{user.name}</p>
+          {isSelf && <Badge variant="outline" className="text-[9px] text-muted-foreground">YOU</Badge>}
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
           <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{user.email}</span>
           {user.phone && <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{user.phone}</span>}
           {user.guard && <span>{user.guard.employeeId} · {user.guard.rank}</span>}
@@ -169,13 +185,13 @@ function UserRow({ user, isSelf, onEdit, onReset }: {
       <StatusPill status={user.status} />
       <div className="flex shrink-0 items-center gap-1">
         <Button variant="ghost" size="sm" onClick={onReset} title="Reset password">
-          <KeyRound className="h-4 w-4 text-slate-500" />
+          <KeyRound className="h-4 w-4 text-muted-foreground" />
         </Button>
         <Button variant="ghost" size="sm" onClick={toggleStatus} disabled={busy || isSelf} title={user.status === 'DISABLED' ? 'Enable' : 'Disable'}>
-          {user.status === 'DISABLED' ? <ShieldCheck className="h-4 w-4 text-emerald-500" /> : <ShieldBan className="h-4 w-4 text-rose-500" />}
+          {user.status === 'DISABLED' ? <ShieldCheck className="h-4 w-4 text-violet-400" /> : <ShieldBan className="h-4 w-4 text-rose-500" />}
         </Button>
         <Button variant="ghost" size="sm" onClick={onEdit} title="Edit">
-          <UserCog className="h-4 w-4 text-slate-500" />
+          <UserCog className="h-4 w-4 text-muted-foreground" />
         </Button>
       </div>
     </div>
@@ -184,7 +200,7 @@ function UserRow({ user, isSelf, onEdit, onReset }: {
 
 function StatusPill({ status }: { status: string }) {
   const map: Record<string, string> = {
-    ACTIVE: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    ACTIVE: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
     DISABLED: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300',
     LOCKED: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
   }
@@ -199,7 +215,7 @@ function CreateUserDialog({ open, onOpenChange, supervisors }: {
   const [form, setForm] = React.useState({
     name: '', email: '', password: '', role: 'GUARD', phone: '',
     rank: 'Officer', shift: 'DAY', supervisorId: '', licenseNumber: '',
-    department: 'Operations', avatarColor: 'emerald',
+    department: 'Operations', avatarColor: 'violet',
   })
 
   const mutation = useMutation({
@@ -209,7 +225,7 @@ function CreateUserDialog({ open, onOpenChange, supervisors }: {
       qc.invalidateQueries({ queryKey: ['users'] })
       qc.invalidateQueries({ queryKey: ['guards'] })
       onOpenChange(false)
-      setForm({ name: '', email: '', password: '', role: 'GUARD', phone: '', rank: 'Officer', shift: 'DAY', supervisorId: '', licenseNumber: '', department: 'Operations', avatarColor: 'emerald' })
+      setForm({ name: '', email: '', password: '', role: 'GUARD', phone: '', rank: 'Officer', shift: 'DAY', supervisorId: '', licenseNumber: '', department: 'Operations', avatarColor: 'violet' })
     },
     onError: (e: Error) => toast.error(e.message),
   })
@@ -266,8 +282,8 @@ function CreateUserDialog({ open, onOpenChange, supervisors }: {
           </div>
 
           {form.role === 'GUARD' && (
-            <div className="space-y-3 rounded-lg border border-slate-200/70 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/30">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Guard Details</p>
+            <div className="space-y-3 rounded-lg glass border border-white/10 bg-white/5 p-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">Guard Details</p>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label>Rank</Label>
@@ -304,7 +320,7 @@ function CreateUserDialog({ open, onOpenChange, supervisors }: {
             </div>
           )}
           {form.role === 'SUPERVISOR' && (
-            <div className="space-y-1.5 rounded-lg border border-slate-200/70 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/30">
+            <div className="space-y-1.5 rounded-lg glass border border-white/10 bg-white/5 p-3">
               <Label>Department</Label>
               <Input value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} />
             </div>
@@ -312,7 +328,7 @@ function CreateUserDialog({ open, onOpenChange, supervisors }: {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={() => mutation.mutate()} disabled={mutation.isPending || !form.name || !form.email || !form.password} className="bg-emerald-600 hover:bg-emerald-700">
+          <Button onClick={() => mutation.mutate()} disabled={mutation.isPending || !form.name || !form.email || !form.password} className="bg-violet-600 hover:bg-violet-700">
             {mutation.isPending ? 'Creating...' : 'Create User'}
           </Button>
         </DialogFooter>
@@ -417,8 +433,8 @@ function EditUserDialog({ user, open, onClose, supervisors }: {
           </div>
 
           {form.role === 'GUARD' && (
-            <div className="space-y-3 rounded-lg border border-slate-200/70 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/30">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Guard Details</p>
+            <div className="space-y-3 rounded-lg glass border border-white/10 bg-white/5 p-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">Guard Details</p>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label>Rank</Label>
@@ -455,7 +471,7 @@ function EditUserDialog({ user, open, onClose, supervisors }: {
             </div>
           )}
           {form.role === 'SUPERVISOR' && (
-            <div className="space-y-1.5 rounded-lg border border-slate-200/70 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/30">
+            <div className="space-y-1.5 rounded-lg glass border border-white/10 bg-white/5 p-3">
               <Label>Department</Label>
               <Input value={form.department ?? ''} onChange={(e) => setForm({ ...form, department: e.target.value })} />
             </div>
@@ -463,7 +479,7 @@ function EditUserDialog({ user, open, onClose, supervisors }: {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={() => mutation.mutate()} disabled={mutation.isPending} className="bg-emerald-600 hover:bg-emerald-700">
+          <Button onClick={() => mutation.mutate()} disabled={mutation.isPending} className="bg-violet-600 hover:bg-violet-700">
             {mutation.isPending ? 'Saving...' : 'Save Changes'}
           </Button>
         </DialogFooter>
@@ -512,7 +528,7 @@ function ResetPasswordDialog({ user, open, onClose }: { user: UserSummary; open:
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={() => mutation.mutate()} disabled={mutation.isPending || password.length < 6 || password !== confirm} className="bg-emerald-600 hover:bg-emerald-700">
+          <Button onClick={() => mutation.mutate()} disabled={mutation.isPending || password.length < 6 || password !== confirm} className="bg-violet-600 hover:bg-violet-700">
             {mutation.isPending ? 'Resetting...' : 'Reset Password'}
           </Button>
         </DialogFooter>

@@ -9,12 +9,15 @@ import { StatusBadge } from '../status-badges'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Clock, Radio, ShieldAlert } from 'lucide-react'
 import { safeDistanceToNow } from '@/lib/dates'
+import { useAutoRefresh, RefreshControl } from '@/lib/use-auto-refresh'
 import type { LiveGuard } from '@/lib/types'
 
 export function LiveTrackingView({ liveGuards: realtimeGuards, sosAlert }: { liveGuards: LiveGuard[]; sosAlert: any | null }) {
   const [selected, setSelected] = React.useState<string | null>(null)
-  const { data: routesData } = useQuery({ queryKey: ['routes'], queryFn: api.routes })
-  const { data: guardsData } = useQuery({ queryKey: ['guards'], queryFn: api.guards, refetchInterval: 5000 })
+  const autoRefresh = useAutoRefresh('live', 5000, ['guards', 'routes'])
+  const refreshInterval = autoRefresh.isEnabled ? autoRefresh.intervalMs as number : false
+  const { data: routesData } = useQuery({ queryKey: ['routes'], queryFn: api.routes, refetchInterval: refreshInterval })
+  const { data: guardsData } = useQuery({ queryKey: ['guards'], queryFn: api.guards, refetchInterval: refreshInterval })
 
   // Gather checkpoints from all routes for the map
   const allCheckpoints = React.useMemo(() => {
@@ -51,6 +54,17 @@ export function LiveTrackingView({ liveGuards: realtimeGuards, sosAlert }: { liv
 
   return (
     <div className="space-y-4 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <RefreshControl
+          intervalMs={autoRefresh.intervalMs}
+          onIntervalChange={autoRefresh.updateInterval}
+          onManualRefresh={autoRefresh.manualRefresh}
+          lastUpdated={autoRefresh.lastUpdated}
+          isRefreshing={autoRefresh.isRefreshing}
+          connectionOk={autoRefresh.connectionOk}
+          isEnabled={autoRefresh.isEnabled}
+        />
+      </div>
       {sosAlert && (
         <div className="flex items-center gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 ring-1 ring-rose-500/30">
           <ShieldAlert className="h-8 w-8 animate-pulse text-rose-600" />
@@ -89,7 +103,7 @@ export function LiveTrackingView({ liveGuards: realtimeGuards, sosAlert }: { liv
             <ScrollArea className="h-[260px] pr-3">
               <div className="space-y-2">
                 {sortedGuards.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-slate-400">No guards with GPS data yet.</p>
+                  <p className="py-8 text-center text-sm text-muted-foreground/70">No guards with GPS data yet.</p>
                 ) : (
                   sortedGuards.map((g) => (
                     <button
@@ -97,14 +111,14 @@ export function LiveTrackingView({ liveGuards: realtimeGuards, sosAlert }: { liv
                       onClick={() => setSelected(g.guardId)}
                       className={`flex w-full items-center gap-3 rounded-lg border p-2.5 text-left transition-colors ${
                         selected === g.guardId
-                          ? 'border-emerald-500/40 bg-emerald-500/10'
-                          : 'border-slate-200/70 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:border-slate-700'
+                          ? 'border-violet-500/40 bg-violet-500/10'
+                          : 'glass border border-white/10 bg-white/5 hover:border-white/20'
                       }`}
                     >
-                      <GuardAvatar name={g.guardName} color="emerald" size="sm" />
+                      <GuardAvatar name={g.guardName} color="violet" size="sm" />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">{g.guardName}</p>
-                        <p className="truncate text-xs text-slate-500">{g.routeName ?? g.status.replace(/_/g, ' ').toLowerCase()}</p>
+                        <p className="truncate text-sm font-medium text-foreground">{g.guardName}</p>
+                        <p className="truncate text-xs text-muted-foreground">{g.routeName ?? g.status.replace(/_/g, ' ').toLowerCase()}</p>
                       </div>
                       <StatusBadge status={g.status} />
                     </button>
@@ -118,19 +132,19 @@ export function LiveTrackingView({ liveGuards: realtimeGuards, sosAlert }: { liv
             <SectionCard title="Guard Details" description="Live status">
               <div className="space-y-3">
                 <div className="flex items-center gap-3">
-                  <GuardAvatar name={selectedGuard.guardName} color="emerald" size="lg" />
+                  <GuardAvatar name={selectedGuard.guardName} color="violet" size="lg" />
                   <div>
-                    <p className="font-semibold text-slate-900 dark:text-slate-100">{selectedGuard.guardName}</p>
+                    <p className="font-semibold text-foreground">{selectedGuard.guardName}</p>
                     <StatusBadge status={selectedGuard.status} />
                   </div>
                 </div>
-                <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/50">
-                  <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <div className="glass rounded-lg border border-white/10 bg-white/5 p-3">
+                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Clock className="h-3.5 w-3.5" />
                     Last update: {safeDistanceToNow(selectedGuard.lastUpdate)}
                   </p>
                   {selectedGuard.routeName && (
-                    <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                    <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                       <Radio className="h-3.5 w-3.5" />
                       Patrol: {selectedGuard.routeName}
                     </p>
@@ -140,7 +154,7 @@ export function LiveTrackingView({ liveGuards: realtimeGuards, sosAlert }: { liv
             </SectionCard>
           ) : (
             <SectionCard title="Guard Details" description="Select a guard from the map or list">
-              <p className="py-6 text-center text-sm text-slate-400">Click a guard on the map to view live status.</p>
+              <p className="py-6 text-center text-sm text-muted-foreground/70">Click a guard on the map to view live status.</p>
             </SectionCard>
           )}
         </div>

@@ -249,6 +249,7 @@ export const db = {
   announcement: new Model<any>('announcements'),
   auditLog: new Model<any>('auditLogs'),
   systemSetting: new Model<any>('systemSettings'),
+  checkpointToken: new Model<any>('checkpointTokens'),
 
   _firestore: firestore,
   _generateId: generateId,

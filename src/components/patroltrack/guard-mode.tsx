@@ -3,6 +3,7 @@ import * as React from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { CameraCapture } from './camera-capture'
+import { BarcodeVerification } from './barcode-verification'
 import { LiveMap } from './live-map'
 import { GuardAvatar } from './guard-avatar'
 import { StatusBadge, PriorityBadge } from './status-badges'
@@ -22,7 +23,7 @@ import {
 import {
   Home, MapPinned, History, Bell, User as UserIcon, Siren, Camera, CheckCircle2,
   ChevronRight, X, AlertTriangle, Wifi, BatteryMedium, Radio, Clock, ShieldCheck,
-  Navigation, ChevronLeft, Plus, Activity, WifiOff, LogOut,
+  Navigation, ChevronLeft, Plus, Activity, WifiOff, LogOut, Lock,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { safeFormat as format, safeDistanceToNow } from '@/lib/dates'
@@ -100,7 +101,7 @@ export function GuardMode({ onClose, onSignOut, onSOS }: { onClose?: () => void;
       )}
 
       {/* Phone frame */}
-      <div className="relative flex h-full w-full max-w-[420px] flex-col overflow-hidden bg-slate-50 dark:bg-slate-950 sm:h-[860px] sm:max-h-[92vh] sm:rounded-[2.5rem] sm:border-8 sm:border-slate-800 sm:shadow-2xl">
+      <div className="relative flex h-full w-full max-w-[420px] flex-col overflow-hidden bg-slate-50 dark:bg-slate-950 sm:h-[860px] sm:max-h-[92vh] sm:rounded-[2.5rem] sm:border-8 sm:border-slate-800/80 sm:shadow-2xl glass">
         {/* Notch (desktop only) */}
         <div className="absolute left-1/2 top-0 z-30 hidden h-6 w-32 -translate-x-1/2 rounded-b-2xl bg-slate-800 sm:block" />
 
@@ -108,15 +109,15 @@ export function GuardMode({ onClose, onSignOut, onSOS }: { onClose?: () => void;
         <PhoneStatusBar guard={guard} />
 
         {/* Guard selector */}
-        <div className="flex items-center gap-2 border-b border-slate-200/70 bg-white px-4 py-2 dark:border-slate-800 dark:bg-slate-900">
-          <span className="text-xs font-medium text-slate-500">Simulating as:</span>
+        <div className="glass flex items-center gap-2 border-b border-white/10 dark:border-white/5 bg-white/5 px-4 py-2">
+          <span className="text-xs font-medium text-muted-foreground">Simulating as:</span>
           <Select value={guardId ?? ''} onValueChange={setGuardId}>
             <SelectTrigger className="h-8 flex-1 text-xs"><SelectValue placeholder="Select guard" /></SelectTrigger>
             <SelectContent>
               {guards.map((g) => (
                 <SelectItem key={g.id} value={g.id}>
                   <span className="flex items-center gap-2">
-                    <span className={cn('h-1.5 w-1.5 rounded-full', g.status === 'ON_PATROL' ? 'bg-emerald-500' : g.status === 'ON_DUTY' ? 'bg-sky-500' : 'bg-slate-300')} />
+                    <span className={cn('h-1.5 w-1.5 rounded-full', g.status === 'ON_PATROL' ? 'bg-violet-500' : g.status === 'ON_DUTY' ? 'bg-sky-500' : 'bg-slate-300')} />
                     {g.name} · {g.status.replace(/_/g, ' ').toLowerCase()}
                   </span>
                 </SelectItem>
@@ -132,7 +133,7 @@ export function GuardMode({ onClose, onSignOut, onSOS }: { onClose?: () => void;
               {tab === 'home' && guard && (
                 <GuardHome guard={guard} activeSession={activeSession} fullSession={fullSession} mySchedules={mySchedules} onStartPatrol={() => setTab('patrol')} />
               )}
-                            {tab === 'patrol' && guard && (
+              {tab === 'patrol' && guard && (
                 <GuardPatrol
                   guard={guard}
                   activeSession={activeSession}
@@ -150,7 +151,7 @@ export function GuardMode({ onClose, onSignOut, onSOS }: { onClose?: () => void;
         </div>
 
         {/* Bottom nav */}
-        <nav className="flex items-center justify-around border-t border-slate-200/70 bg-white px-2 py-2 dark:border-slate-800 dark:bg-slate-900">
+        <nav className="glass flex items-center justify-around border-t border-white/10 dark:border-white/5 bg-white/5 px-2 py-2">
           <NavBtn icon={Home} label="Home" active={tab === 'home'} onClick={() => setTab('home')} />
           <NavBtn icon={MapPinned} label="Patrol" active={tab === 'patrol'} onClick={() => setTab('patrol')} badge={activeSession ? 'active' : undefined} />
           <NavBtn icon={History} label="History" active={tab === 'history'} onClick={() => setTab('history')} />
@@ -181,7 +182,7 @@ function PhoneStatusBar({ guard }: { guard: Guard | null }) {
       <span>{time}</span>
       <div className="flex items-center gap-1.5">
         {online ? (
-          <span className="flex items-center gap-0.5 text-emerald-400"><Wifi className="h-3 w-3" /></span>
+          <span className="flex items-center gap-0.5 text-violet-400"><Wifi className="h-3 w-3" /></span>
         ) : (
           <span className="flex items-center gap-0.5 text-amber-400"><WifiOff className="h-3 w-3" />Offline</span>
         )}
@@ -197,11 +198,11 @@ function NavBtn({ icon: Icon, label, active, onClick, badge }: {
   icon: React.ComponentType<{ className?: string }>; label: string; active: boolean; onClick: () => void; badge?: string
 }) {
   return (
-    <button onClick={onClick} className={cn('relative flex flex-1 flex-col items-center gap-0.5 py-1.5 text-[10px] font-medium transition-colors', active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400')}>
+    <button onClick={onClick} className={cn('relative flex flex-1 flex-col items-center gap-0.5 py-1.5 text-[10px] font-medium transition-colors', active ? 'text-violet-600 dark:text-violet-400' : 'text-muted-foreground/70')}>
       <Icon className="h-5 w-5" />
       <span>{label}</span>
       {badge && (
-        <span className={cn('absolute right-2 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold', badge === 'active' ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white')}>{badge}</span>
+        <span className={cn('absolute right-2 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold', badge === 'active' ? 'bg-violet-500 text-white' : 'bg-rose-500 text-white')}>{badge}</span>
       )}
     </button>
   )
@@ -236,54 +237,56 @@ function GuardHome({ guard, activeSession, fullSession, mySchedules, onStartPatr
       )}
 
       {/* Greeting */}
-      <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-900 p-4 text-white">
+      <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-violet-900 p-4 text-white">
         <div className="flex items-center gap-3">
           <GuardAvatar name={guard.name} color={guard.avatarColor} size="md" />
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-emerald-300">{greeting}</p>
+            <p className="text-xs text-violet-300">{greeting}</p>
             <p className="truncate font-semibold">{guard.name}</p>
           </div>
           <StatusBadge status={guard.status} />
         </div>
-
-        {/* HIDDEN — Online/GPS/Battery status row
+        {/* HIDDEN — Online/GPS/Battery status row (uncomment to show)
         <div className="mt-3 flex items-center gap-3 text-[11px] text-slate-300">
           {online ? (
-            <span className="flex items-center gap-1"><Wifi className="h-3 w-3 text-emerald-400" /> Online</span>
+            <span className="flex items-center gap-1"><Wifi className="h-3 w-3 text-violet-400" /> Online</span>
           ) : (
             <span className="flex items-center gap-1"><WifiOff className="h-3 w-3 text-amber-400" /> Offline</span>
           )}
-          <span className="flex items-center gap-1"><Radio className="h-3 w-3 text-emerald-400" /> GPS ±{(guard.currentAccuracy ?? 6.4).toFixed(1)}m</span>
-          {guard.batteryLevel != null && <span className="flex items-center gap-1"><BatteryMedium className="h-3 w-3 text-emerald-400" /> {guard.batteryLevel}%</span>}
+          <span className="flex items-center gap-1"><Radio className="h-3 w-3 text-violet-400" /> GPS ±{(guard.currentAccuracy ?? 6.4).toFixed(1)}m</span>
+          {guard.batteryLevel != null && <span className="flex items-center gap-1"><BatteryMedium className="h-3 w-3 text-violet-400" /> {guard.batteryLevel}%</span>}
         </div>
         */}
       </div>
 
       {/* Active patrol card */}
       {activeSession ? (
-        <div className="rounded-2xl border border-emerald-500/30 bg-white p-4 dark:bg-slate-900">
+        <div className="glass rounded-2xl border border-violet-500/30 bg-white/5 p-4">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Current Patrol</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-violet-600 dark:text-violet-400">Current Patrol</p>
             <StatusBadge status="ON_PATROL" />
           </div>
-          <p className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">{activeSession.routeName}</p>
-          <p className="text-xs text-slate-500">Started {safeDistanceToNow(activeSession.startedAt)}</p>
+          <p className="mt-1 text-lg font-bold text-foreground">{activeSession.routeName}</p>
+          <p className="text-xs text-muted-foreground">Started {safeDistanceToNow(activeSession.startedAt)}</p>
           <div className="mt-3">
             <div className="mb-1 flex items-center justify-between text-xs">
-              <span className="text-slate-500">Progress</span>
-              <span className="font-semibold text-slate-700 dark:text-slate-200">{completed}/{total}</span>
+              <span className="text-muted-foreground">Progress</span>
+              {/* HIDDEN — Percentage (uncomment to show)
+              <span className="font-semibold text-foreground">{completed}/{total} · {progress}%</span>
+              */}
+              <span className="font-semibold text-foreground">{completed}/{total}</span>
             </div>
-            <Progress value={progress} className="h-2.5 [&>div]:bg-emerald-500" />
+            <Progress value={progress} className="h-2.5 [&>div]:bg-violet-500" />
           </div>
-          <Button onClick={onStartPatrol} className="mt-3 w-full bg-emerald-600 hover:bg-emerald-700">
+          <Button onClick={onStartPatrol} className="mt-3 w-full bg-violet-600 hover:bg-violet-700">
             <Navigation className="mr-1.5 h-4 w-4" /> Continue Patrol
           </Button>
         </div>
       ) : (
-        <div className="rounded-2xl border border-slate-200/70 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">No Active Patrol</p>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">You have no patrol in progress. Check the Patrol tab to start one.</p>
-          <Button onClick={onStartPatrol} className="mt-3 w-full bg-emerald-600 hover:bg-emerald-700">
+        <div className="glass rounded-2xl border border-white/10 bg-white/5 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">No Active Patrol</p>
+          <p className="mt-1 text-sm text-foreground">You have no patrol in progress. Check the Patrol tab to start one.</p>
+          <Button onClick={onStartPatrol} className="mt-3 w-full bg-violet-600 hover:bg-violet-700">
             <Plus className="mr-1.5 h-4 w-4" /> Start Patrol
           </Button>
         </div>
@@ -291,19 +294,19 @@ function GuardHome({ guard, activeSession, fullSession, mySchedules, onStartPatr
 
       {/* Upcoming schedule */}
       <div>
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Upcoming Schedules</p>
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">Upcoming Schedules</p>
         {mySchedules.length === 0 ? (
-          <p className="rounded-xl border border-slate-200/70 bg-white p-3 text-xs text-slate-400 dark:border-slate-800 dark:bg-slate-900">No upcoming schedules.</p>
+          <p className="glass rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-muted-foreground/70">No upcoming schedules.</p>
         ) : (
           <div className="space-y-2">
             {mySchedules.slice(0, 3).map((s) => (
-              <div key={s.id} className="rounded-xl border border-slate-200/70 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+              <div key={s.id} className="glass rounded-xl border border-white/10 bg-white/5 p-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{s.name}</p>
+                  <p className="text-sm font-semibold text-foreground">{s.name}</p>
                   <PriorityBadge priority={s.priority} />
                 </div>
-                <p className="text-xs text-slate-500">{s.routeName}</p>
-                <p className="mt-1 text-[11px] text-slate-400">{format(s.startTime, 'dd MMM, HH:mm')} → {format(s.endTime, 'HH:mm')}</p>
+                <p className="text-xs text-muted-foreground">{s.routeName}</p>
+                <p className="mt-1 text-[11px] text-muted-foreground/70">{format(s.startTime, 'dd MMM, HH:mm')} → {format(s.endTime, 'HH:mm')}</p>
                 {s.instructions && <p className="mt-1 line-clamp-2 text-[11px] text-amber-700 dark:text-amber-300">📋 {s.instructions}</p>}
               </div>
             ))}
@@ -311,8 +314,7 @@ function GuardHome({ guard, activeSession, fullSession, mySchedules, onStartPatr
         )}
       </div>
 
-      {/* Quick stats */}
-      {/* HIDDEN — Quick stats (Duty Status & Rating)
+      {/* HIDDEN — Quick stats (Duty Status & Rating) (uncomment to show)
       <div className="grid grid-cols-2 gap-2">
         <MiniStat label="Duty Status" value={guard.status.replace(/_/g, ' ')} />
         <MiniStat label="Rating" value={`${guard.rating.toFixed(1)}/5`} />
@@ -327,22 +329,24 @@ function GuardPatrol({ guard, activeSession, fullSession, mySchedules, onSession
   guard: Guard; activeSession: PatrolSession | null; fullSession: any; mySchedules: any[]; onSessionChanged: () => void; onSOS?: (data: { guardId: string; guardName: string; lat: number; lng: number; accuracy: number; locationLabel?: string; message?: string }) => void
 }) {
   const qc = useQueryClient()
-  const [capturing, setCapturing] = React.useState<string | null>(null)
+  const [capturing, setCapturing] = React.useState<string | null>(null) // checkpointId being captured
   const [showIncident, setShowIncident] = React.useState(false)
 
   // Find the guard's next scheduled patrol (today or upcoming)
   const now = new Date()
   const upcomingSchedule = mySchedules
     .filter((s) => s.status === 'SCHEDULED' || s.status === 'IN_PROGRESS')
-    .filter((s) => new Date(s.startTime) <= new Date(now.getTime() + 2 * 60 * 60 * 1000))
+    .filter((s) => new Date(s.startTime) <= new Date(now.getTime() + 2 * 60 * 60 * 1000)) // within next 2 hours or already started
     .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())[0]
 
   // Auto-start patrol using the assigned route from the schedule
   const startMutation = useMutation({
     mutationFn: () => {
+      // If we have a schedule, use its route and scheduleId
       if (upcomingSchedule) {
         return api.startPatrol({ routeId: upcomingSchedule.routeId, guardId: guard.id, scheduleId: upcomingSchedule.id })
       }
+      // Fallback: if no schedule, use the first available route
       return api.startPatrol({ routeId: '', guardId: guard.id })
     },
     onSuccess: () => {
@@ -372,17 +376,17 @@ function GuardPatrol({ guard, activeSession, fullSession, mySchedules, onSession
       <div className="space-y-4">
         {upcomingSchedule ? (
           <>
-            <p className="text-base font-semibold text-slate-800 dark:text-slate-100">Ready to Start Patrol</p>
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
-              <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{upcomingSchedule.name}</p>
-              <p className="mt-1 text-xs text-slate-500">{upcomingSchedule.routeName}</p>
-              <p className="mt-0.5 text-[11px] text-slate-400">{upcomingSchedule.checkpointCount} checkpoints assigned</p>
+            <p className="text-base font-semibold text-foreground">Ready to Start Patrol</p>
+            <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-4">
+              <p className="text-sm font-bold text-foreground">{upcomingSchedule.name}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{upcomingSchedule.routeName}</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground/70">{upcomingSchedule.checkpointCount} checkpoints assigned</p>
               {upcomingSchedule.instructions && (
                 <p className="mt-2 rounded-lg bg-amber-500/10 p-2 text-[11px] text-amber-700 dark:text-amber-300">📋 {upcomingSchedule.instructions}</p>
               )}
             </div>
-            <p className="text-xs text-slate-500">Tap "Start Patrol" to begin. GPS tracking will activate automatically and your assigned checkpoints will appear.</p>
-            <Button onClick={() => startMutation.mutate()} disabled={startMutation.isPending} className="w-full bg-emerald-600 hover:bg-emerald-700">
+            <p className="text-xs text-muted-foreground">Tap "Start Patrol" to begin. GPS tracking will activate automatically and your assigned checkpoints will appear.</p>
+            <Button onClick={() => startMutation.mutate()} disabled={startMutation.isPending} className="w-full bg-violet-600 hover:bg-violet-700">
               {startMutation.isPending ? (
                 <><svg className="mr-1.5 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg> Starting...</>
               ) : (
@@ -392,11 +396,12 @@ function GuardPatrol({ guard, activeSession, fullSession, mySchedules, onSession
           </>
         ) : (
           <>
-            <p className="text-base font-semibold text-slate-800 dark:text-slate-100">No Scheduled Patrol</p>
-            <p className="text-sm text-slate-500">You have no scheduled patrol right now. Please wait for your supervisor to assign a schedule.</p>
+            <p className="text-base font-semibold text-foreground">No Scheduled Patrol</p>
+            <p className="text-sm text-muted-foreground">You have no scheduled patrol right now. Please wait for your supervisor to assign a schedule.</p>
           </>
         )}
 
+        {/* Incident without active patrol */}
         <Button variant="outline" onClick={() => setShowIncident(true)} className="w-full">
           <AlertTriangle className="mr-1.5 h-4 w-4" /> Report Incident
         </Button>
@@ -404,34 +409,31 @@ function GuardPatrol({ guard, activeSession, fullSession, mySchedules, onSession
       </div>
     )
   }
-        
+
   return (
     <div className="space-y-4">
-            {/* SOS button - always visible during patrol */}
+      {/* SOS button - always visible during patrol */}
       <SOSButton guard={guard} onSOS={onSOS} />
 
       {/* Patrol header */}
-      <div className="rounded-2xl border border-emerald-500/30 bg-white p-4 dark:bg-slate-900">
+      <div className="glass rounded-2xl border border-violet-500/30 bg-white/5 p-4">
         <div className="flex items-center justify-between">
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Active Patrol</p>
-          {/* HIDDEN — Percentage badge
-          <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">{progress}%</Badge>
+          <p className="text-xs font-semibold uppercase tracking-wider text-violet-600 dark:text-violet-400">Active Patrol</p>
+          {/* HIDDEN — Percentage badge (uncomment to show)
+          <Badge variant="outline" className="border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300">{progress}%</Badge>
           */}
         </div>
-        <p className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">{activeSession.routeName}</p>
-        <div className="mt-3 flex items-center gap-3 text-xs text-slate-500">
-          {/* Hide GPS Live
-          <span className="flex items-center gap-1"><Radio className="h-3.5 w-3.5 text-emerald-500" /> GPS Live</span>
-          */}
+        <p className="mt-1 text-lg font-bold text-foreground">{activeSession.routeName}</p>
+        <div className="mt-3 flex items-center gap-3 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1"><Radio className="h-3.5 w-3.5 text-violet-500" /> GPS Live</span>
           <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {safeDistanceToNow(activeSession.startedAt)}</span>
         </div>
-        <Progress value={progress} className="mt-3 h-2.5 [&>div]:bg-emerald-500" />
-        <p className="mt-1 text-center text-xs text-slate-500">{completed} / {total} checkpoints completed</p>
+        <Progress value={progress} className="mt-3 h-2.5 [&>div]:bg-violet-500" />
+        <p className="mt-1 text-center text-xs text-muted-foreground">{completed} / {total} checkpoints completed</p>
       </div>
 
-      {/* Mini map */}
-      {/* HIDDEN — Mini map
-      <div className="overflow-hidden rounded-2xl border border-slate-200/70 dark:border-slate-800">
+      {/* HIDDEN — Mini map (uncomment to show)
+      <div className="overflow-hidden rounded-2xl border border-white/10 dark:border-white/5">
         <LiveMap
           checkpoints={checkpoints}
           liveGuards={[{
@@ -456,37 +458,38 @@ function GuardPatrol({ guard, activeSession, fullSession, mySchedules, onSession
 
       {/* Checkpoint list */}
       <div>
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Checkpoints</p>
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">Checkpoints</p>
         <div className="space-y-2">
-          {checkpoints.map((c) => {
+                    {checkpoints.map((c) => {
             const v = c.verification
             const isDone = v && (v.status === 'VERIFIED' || v.status === 'FLAGGED')
             const isNext = nextCheckpoint?.id === c.id
+            const isLocked = !isDone && !isNext
             return (
               <div key={c.id} className={cn(
                 'rounded-xl border p-3',
-                isDone ? 'border-emerald-500/30 bg-emerald-500/5' : isNext ? 'border-amber-500/40 bg-amber-50 dark:bg-amber-500/5' : 'border-slate-200/70 bg-white dark:border-slate-800 dark:bg-slate-900'
+                isDone ? 'border-violet-500/30 bg-violet-500/5' : isNext ? 'border-amber-500/40 bg-amber-50 dark:bg-amber-500/5' : 'glass border-white/10 bg-white/5 opacity-60'
               )}>
                 <div className="flex items-center gap-3">
                   <span className={cn(
                     'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold',
-                    isDone ? 'bg-emerald-500 text-white' : isNext ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-500 dark:bg-slate-700'
+                    isDone ? 'bg-violet-500 text-white' : isNext ? 'bg-amber-500 text-white' : 'bg-slate-200 text-muted-foreground dark:bg-slate-700'
                   )}>
-                    {isDone ? <CheckCircle2 className="h-4 w-4" /> : c.sequence}
+                    {isDone ? <CheckCircle2 className="h-4 w-4" /> : isLocked ? <Lock className="h-3.5 w-3.5" /> : c.sequence}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{c.code} · {c.name}</p>
-                    <p className="text-[11px] text-slate-400">
-                      {isDone ? `Verified · ${format(v.capturedAt, 'HH:mm')}` : isNext ? 'Tap to verify' : 'Pending'}
+                    <p className="text-sm font-medium text-foreground">{c.code} · {c.name}</p>
+                    <p className="text-[11px] text-muted-foreground/70">
+                      {isDone ? `Verified · ${format(v.capturedAt, 'HH:mm')}` : isNext ? 'Scan barcode to verify' : 'Complete the previous checkpoint first'}
                     </p>
                   </div>
                   {isNext && (
                     <Button size="sm" onClick={() => setCapturing(c.id)} className="bg-amber-500 hover:bg-amber-600 text-white">
-                      <Camera className="mr-1 h-3.5 w-3.5" /> Verify
+                      <Camera className="mr-1 h-3.5 w-3.5" /> Scan
                     </Button>
                   )}
                 </div>
-                {v && v.notes && <p className="mt-2 rounded bg-slate-50 p-2 text-[11px] text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">📝 {v.notes}</p>}
+                {v && v.notes && <p className="mt-2 rounded bg-slate-50 p-2 text-[11px] text-foreground dark:bg-slate-800/50">📝 {v.notes}</p>}
               </div>
             )
           })}
@@ -532,9 +535,10 @@ function SOSButton({ guard, onSOS }: { guard: Guard; onSOS?: (data: { guardId: s
       const pos = await getPosition()
       return api.activateSOS({ ...pos, guardId: guard.id, locationLabel: 'Building A — Parking Area', message: `SOS activated by ${guard.name}` })
     },
-        onSuccess: (data: any) => {
+    onSuccess: (data: any) => {
       toast.error('🚨 EMERGENCY SOS ACTIVATED — Supervisor notified')
       setConfirmOpen(false)
+      // Trigger real-time SOS alert via Socket.IO
       if (onSOS) {
         onSOS({
           guardId: guard.id,
@@ -590,7 +594,7 @@ function SOSButton({ guard, onSOS }: { guard: Guard; onSOS?: (data: { guardId: s
         <Siren className="relative h-6 w-6" />
         <span className="relative text-base font-bold tracking-wide">EMERGENCY SOS</span>
       </button>
-      <p className="text-center text-[10px] text-slate-400">Hold to activate · Supervisor will be alerted</p>
+      <p className="text-center text-[10px] text-muted-foreground/70">Hold to activate · Supervisor will be alerted</p>
 
       <Sheet open={confirmOpen} onOpenChange={setConfirmOpen}>
         <SheetContent className="max-w-[400px]">
@@ -614,7 +618,8 @@ function SOSButton({ guard, onSOS }: { guard: Guard; onSOS?: (data: { guardId: s
 function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onSubmitted }: {
   open: boolean; onOpenChange: (o: boolean) => void; checkpoint: any; sessionId: string; onSubmitted: () => void
 }) {
-  const [step, setStep] = React.useState<'camera' | 'checklist' | 'submitting' | 'result'>('camera')
+    const [step, setStep] = React.useState<'barcode' | 'camera' | 'checklist' | 'submitting' | 'result'>('barcode')
+  const [tokenData, setTokenData] = React.useState<{ tokenId: string; scanTimestamp: string; verificationMode: string } | null>(null)
   const [photo, setPhoto] = React.useState<string | null>(null)
   const [answers, setAnswers] = React.useState<Record<number, string>>({})
   const [notes, setNotes] = React.useState('')
@@ -622,8 +627,8 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
   const [gps, setGps] = React.useState<{ lat: number; lng: number; accuracy: number } | null>(null)
 
   React.useEffect(() => {
-    if (open) {
-      setStep('camera'); setPhoto(null); setAnswers({}); setNotes(''); setResult(null); setGps(null)
+        if (open) {
+      setStep('barcode'); setPhoto(null); setAnswers({}); setNotes(''); setResult(null); setGps(null); setTokenData(null)
       // In simulation mode, place the guard at the checkpoint (with a small offset within the geofence)
       // so the verification succeeds — real geofence rejections are shown via the seeded data.
       getPositionNearCheckpoint(checkpoint).then(setGps)
@@ -656,6 +661,21 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
       <SheetContent className="w-full max-w-[400px] sm:max-w-[400px] p-0 overflow-y-auto">
         <SheetHeader className="px-4 pt-4 pb-2">
           <SheetTitle className="flex items-center gap-2 text-base">
+            {step === 'barcode' && <>Checkpoint Verification</>}
+            {/* Barcode verification step (simulated) */}
+          {step === 'barcode' && (
+            <BarcodeVerification
+              checkpointId={checkpoint.id}
+              checkpointCode={checkpoint.code}
+              checkpointName={checkpoint.name}
+              patrolSessionId={sessionId}
+              onValidated={(data) => {
+                setTokenData(data)
+                setStep('camera')
+              }}
+              onCancel={() => onOpenChange(false)}
+            />
+          )}
             {step === 'camera' && <><ChevronLeft className="h-4 w-4" /> Capture Checkpoint Photo</>}
             {step === 'checklist' && <><ChevronLeft className="h-4 w-4" /> Safety Checklist</>}
             {step === 'submitting' && 'Submitting Verification'}
@@ -668,8 +688,8 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
           {step === 'camera' && (
             <div className="space-y-3">
               <CameraCapture checkpointCode={checkpoint.code} onCapture={(p) => { setPhoto(p); setStep('checklist') }} />
-              <div className="rounded-lg bg-slate-50 p-2 text-[11px] text-slate-500 dark:bg-slate-800/50">
-                <p className="font-medium text-slate-600 dark:text-slate-300">📷 Photo is timestamped server-side</p>
+              <div className="rounded-lg bg-slate-50 p-2 text-[11px] text-muted-foreground dark:bg-slate-800/50">
+                <p className="font-medium text-foreground">📷 Photo is timestamped server-side</p>
                 <p>Changing your phone clock won't alter the verified time.</p>
               </div>
             </div>
@@ -680,8 +700,8 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
               {photo && <img src={photo} alt="captured" className="h-32 w-full rounded-lg object-cover" />}
               <div className="space-y-2">
                 {SAFETY_CHECKLIST.map((c, i) => (
-                  <div key={i} className="rounded-lg border border-slate-200/70 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
-                    <p className="text-xs font-medium text-slate-700 dark:text-slate-200">{c.q} {c.critical && <span className="text-rose-500">*</span>}</p>
+                  <div key={i} className="glass rounded-lg border border-white/10 bg-white/5 p-2.5">
+                    <p className="text-xs font-medium text-foreground">{c.q} {c.critical && <span className="text-rose-500">*</span>}</p>
                     <div className="mt-1.5 flex gap-2">
                       {['Yes', 'No', 'Normal', 'Abnormal'].slice(0, i < 2 || i === 4 ? 2 : 2).map((opt) => (
                         <button
@@ -690,8 +710,8 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
                           className={cn(
                             'flex-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors',
                             answers[i] === opt
-                              ? (opt === 'Yes' || opt === 'Normal' ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-rose-500 bg-rose-500/10 text-rose-700 dark:text-rose-300')
-                              : 'border-slate-200 text-slate-500 dark:border-slate-700'
+                              ? (opt === 'Yes' || opt === 'Normal' ? 'border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300' : 'border-rose-500 bg-rose-500/10 text-rose-700 dark:text-rose-300')
+                              : 'border-slate-200 text-muted-foreground dark:border-slate-700'
                           )}
                         >
                           {opt}
@@ -702,7 +722,7 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
                 ))}
               </div>
               <Textarea placeholder="Add observations / notes (optional)" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
-              <Button onClick={() => { setStep('submitting'); submit.mutate() }} disabled={!allAnswered || submit.isPending} className="w-full bg-emerald-600 hover:bg-emerald-700">
+              <Button onClick={() => { setStep('submitting'); submit.mutate() }} disabled={!allAnswered || submit.isPending} className="w-full bg-violet-600 hover:bg-violet-700">
                 <ShieldCheck className="mr-1.5 h-4 w-4" /> {submit.isPending ? 'Submitting...' : 'Submit Verification'}
               </Button>
               {!allAnswered && <p className="text-center text-[10px] text-amber-600">Answer all checklist questions to submit</p>}
@@ -711,8 +731,8 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
 
           {step === 'submitting' && (
             <div className="flex flex-col items-center justify-center gap-3 py-12">
-              <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-emerald-500" />
-              <p className="text-sm text-slate-500">Validating photo, GPS & timestamp...</p>
+              <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-violet-500" />
+              <p className="text-sm text-muted-foreground">Validating photo, GPS & timestamp...</p>
             </div>
           )}
 
@@ -720,33 +740,33 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
             <div className="space-y-3">
               <div className={cn(
                 'rounded-xl p-4 text-center',
-                result.status === 'VERIFIED' ? 'bg-emerald-500/10' : result.status === 'FLAGGED' ? 'bg-amber-500/10' : 'bg-rose-500/10'
+                result.status === 'VERIFIED' ? 'bg-violet-500/10' : result.status === 'FLAGGED' ? 'bg-amber-500/10' : 'bg-rose-500/10'
               )}>
                 {result.status === 'VERIFIED' ? (
-                  <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
+                  <CheckCircle2 className="mx-auto h-12 w-12 text-violet-500" />
                 ) : result.status === 'FLAGGED' ? (
                   <ShieldCheck className="mx-auto h-12 w-12 text-amber-500" />
                 ) : (
                   <AlertTriangle className="mx-auto h-12 w-12 text-rose-500" />
                 )}
-                <p className={cn('mt-2 text-lg font-bold', result.status === 'VERIFIED' ? 'text-emerald-700 dark:text-emerald-300' : result.status === 'FLAGGED' ? 'text-amber-700 dark:text-amber-300' : 'text-rose-700 dark:text-rose-300')}>
+                <p className={cn('mt-2 text-lg font-bold', result.status === 'VERIFIED' ? 'text-violet-700 dark:text-violet-300' : result.status === 'FLAGGED' ? 'text-amber-700 dark:text-amber-300' : 'text-rose-700 dark:text-rose-300')}>
                   {result.status === 'VERIFIED' ? 'Checkpoint Verified' : result.status === 'FLAGGED' ? 'Verified — Flagged for Review' : 'Verification Failed'}
                 </p>
-                {result.reason && <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{result.reason}</p>}
+                {result.reason && <p className="mt-1 text-xs text-foreground">{result.reason}</p>}
               </div>
               {gps && (
                 <div className="rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-800/50">
-                  {/* HIDDEN — Distance to CP
-                  <div className="flex justify-between"><span className="text-slate-500">Distance to CP</span><span className="font-medium">{result.distance}m</span></div>
+                  {/* HIDDEN — Distance to CP (uncomment to show)
+                  <div className="flex justify-between"><span className="text-muted-foreground">Distance to CP</span><span className="font-medium">{result.distance}m</span></div>
                   */}
-                  {/* HIDDEN — GPS Accuracy
-                  <div className="flex justify-between"><span className="text-slate-500">GPS Accuracy</span><span className="font-medium">±{gps.accuracy.toFixed(1)}m</span></div>
+                  {/* HIDDEN — GPS Accuracy (uncomment to show)
+                  <div className="flex justify-between"><span className="text-muted-foreground">GPS Accuracy</span><span className="font-medium">±{gps.accuracy.toFixed(1)}m</span></div>
                   */}
-                  <div className="flex justify-between"><span className="text-slate-500">Timing</span><span className="font-medium">{result.timingStatus}</span></div>
-                  {result.flags?.length > 0 && <div className="flex justify-between"><span className="text-slate-500">Flags</span><span className="font-medium text-amber-600">{result.flags.join(', ')}</span></div>}
+                  <div className="flex justify-between"><span className="text-muted-foreground">Timing</span><span className="font-medium">{result.timingStatus}</span></div>
+                  {result.flags?.length > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Flags</span><span className="font-medium text-amber-600">{result.flags.join(', ')}</span></div>}
                 </div>
               )}
-              <Button onClick={onSubmitted} className="w-full bg-emerald-600 hover:bg-emerald-700">Continue Patrol</Button>
+              <Button onClick={onSubmitted} className="w-full bg-violet-600 hover:bg-violet-700">Continue Patrol</Button>
             </div>
           )}
         </div>
@@ -793,7 +813,7 @@ function IncidentSheet({ open, onOpenChange, guardId, sessionId }: { open: boole
             <Label className="text-xs">Incident Type</Label>
             <div className="grid grid-cols-3 gap-1.5">
               {INCIDENT_TYPES.map((t) => (
-                <button key={t} onClick={() => setType(t)} className={cn('rounded-md border px-2 py-1.5 text-[11px] font-medium', type === t ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-slate-200 text-slate-500 dark:border-slate-700')}>
+                <button key={t} onClick={() => setType(t)} className={cn('rounded-md border px-2 py-1.5 text-[11px] font-medium', type === t ? 'border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300' : 'border-slate-200 text-muted-foreground dark:border-slate-700')}>
                   {t.charAt(0) + t.slice(1).toLowerCase()}
                 </button>
               ))}
@@ -803,7 +823,7 @@ function IncidentSheet({ open, onOpenChange, guardId, sessionId }: { open: boole
             <Label className="text-xs">Severity</Label>
             <div className="grid grid-cols-4 gap-1.5">
               {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((s) => (
-                <button key={s} onClick={() => setSeverity(s)} className={cn('rounded-md border px-2 py-1.5 text-[11px] font-medium', severity === s ? 'border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'border-slate-200 text-slate-500 dark:border-slate-700')}>
+                <button key={s} onClick={() => setSeverity(s)} className={cn('rounded-md border px-2 py-1.5 text-[11px] font-medium', severity === s ? 'border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'border-slate-200 text-muted-foreground dark:border-slate-700')}>
                   {s}
                 </button>
               ))}
@@ -843,12 +863,12 @@ function StartPatrolSheet({ open, onOpenChange, guardId, onStarted }: { open: bo
         </SheetHeader>
         <div className="space-y-2 px-4 pb-6">
           {routes.map((r) => (
-            <button key={r.id} onClick={() => setRouteId(r.id)} className={cn('w-full rounded-xl border p-3 text-left', routeId === r.id ? 'border-emerald-500 bg-emerald-500/10' : 'border-slate-200 dark:border-slate-700')}>
-              <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{r.name}</p>
-              <p className="text-[11px] text-slate-400">{r.checkpointCount} checkpoints · ~{r.estimatedDurationMin} min</p>
+            <button key={r.id} onClick={() => setRouteId(r.id)} className={cn('w-full rounded-xl border p-3 text-left', routeId === r.id ? 'border-violet-500 bg-violet-500/10' : 'border-slate-200 dark:border-slate-700')}>
+              <p className="text-sm font-medium text-foreground">{r.name}</p>
+              <p className="text-[11px] text-muted-foreground/70">{r.checkpointCount} checkpoints · ~{r.estimatedDurationMin} min</p>
             </button>
           ))}
-          <Button onClick={() => start.mutate()} disabled={!routeId || start.isPending} className="mt-2 w-full bg-emerald-600 hover:bg-emerald-700">
+          <Button onClick={() => start.mutate()} disabled={!routeId || start.isPending} className="mt-2 w-full bg-violet-600 hover:bg-violet-700">
             {start.isPending ? 'Starting...' : 'Start Patrol'}
           </Button>
         </div>
@@ -861,7 +881,7 @@ function StartPatrolSheet({ open, onOpenChange, guardId, onStarted }: { open: bo
 function GuardHistory({ sessions }: { sessions: PatrolSession[] }) {
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
 
-  if (sessions.length === 0) return <p className="py-12 text-center text-sm text-slate-400">No patrol history yet.</p>
+  if (sessions.length === 0) return <p className="py-12 text-center text-sm text-muted-foreground/70">No patrol history yet.</p>
 
   // Show detailed report if a patrol is selected
   if (selectedId) {
@@ -873,23 +893,23 @@ function GuardHistory({ sessions }: { sessions: PatrolSession[] }) {
 
   return (
     <div className="space-y-2">
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Patrol History</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">Patrol History</p>
       {sessions.map((s) => (
         <button
           key={s.id}
           onClick={() => setSelectedId(s.id)}
-          className="group w-full rounded-xl border border-slate-200/70 bg-white p-3 text-left transition-all hover:border-emerald-500/40 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+          className="glass group w-full rounded-xl border border-white/10 bg-white/5 p-3 text-left transition-all hover:border-violet-500/40 hover:shadow-md"
         >
           <div className="flex items-center justify-between">
-            <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{s.routeName}</p>
+            <p className="text-sm font-medium text-foreground">{s.routeName}</p>
             <div className="flex items-center gap-1.5">
               <Badge variant="outline" className="text-[10px]">{s.status.replace(/_/g, ' ')}</Badge>
-              <svg className="h-3 w-3 text-slate-400 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+              <svg className="h-3 w-3 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
             </div>
           </div>
-          <p className="text-[11px] text-slate-400">{format(s.startedAt, 'dd MMM, HH:mm')}{s.durationMin && ` · ${s.durationMin} min`}</p>
+          <p className="text-[11px] text-muted-foreground/70">{format(s.startedAt, 'dd MMM, HH:mm')}{s.durationMin && ` · ${s.durationMin} min`}</p>
           <div className="mt-1.5 flex items-center gap-3 text-[11px]">
-            <span className="text-emerald-600">{s.completedCount} ✓</span>
+            <span className="text-violet-600">{s.completedCount} ✓</span>
             {s.missedCount > 0 && <span className="text-rose-600">{s.missedCount} ✗</span>}
             {s.lateCount > 0 && <span className="text-amber-600">{s.lateCount} late</span>}
           </div>
@@ -910,67 +930,67 @@ function GuardPatrolReport({ session, onBack }: { session: PatrolSession; onBack
   return (
     <div className="space-y-4">
       {/* Back button */}
-      <button onClick={onBack} className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+      <button onClick={onBack} className="flex items-center gap-1.5 text-xs font-medium text-violet-600 dark:text-violet-400">
         <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
         Back to History
       </button>
 
       {/* Report header */}
-      <div className="rounded-2xl border border-slate-200/70 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+      <div className="glass rounded-2xl border border-white/10 bg-white/5 p-4">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{session.routeName}</p>
-            <p className="text-[11px] text-slate-400">{format(session.startedAt, 'dd MMM yyyy, HH:mm')}{session.endedAt && ` → ${format(session.endedAt, 'HH:mm')}`}</p>
+            <p className="text-sm font-bold text-foreground">{session.routeName}</p>
+            <p className="text-[11px] text-muted-foreground/70">{format(session.startedAt, 'dd MMM yyyy, HH:mm')}{session.endedAt && ` → ${format(session.endedAt, 'HH:mm')}`}</p>
           </div>
-          <Badge variant="outline" className={cn('text-[10px]', session.status === 'COMPLETED' ? 'border-emerald-500/30 text-emerald-600' : session.status === 'COMPLETED_WITH_ISSUES' ? 'border-amber-500/30 text-amber-600' : 'border-rose-500/30 text-rose-600')}>
+          <Badge variant="outline" className={cn('text-[10px]', session.status === 'COMPLETED' ? 'border-violet-500/30 text-violet-600' : session.status === 'COMPLETED_WITH_ISSUES' ? 'border-amber-500/30 text-amber-600' : 'border-rose-500/30 text-rose-600')}>
             {session.status.replace(/_/g, ' ')}
           </Badge>
         </div>
-        {session.durationMin && <p className="mt-2 text-[11px] text-slate-500">Duration: {session.durationMin} minutes</p>}
+        {session.durationMin && <p className="mt-2 text-[11px] text-muted-foreground">Duration: {session.durationMin} minutes</p>}
       </div>
 
       {/* Summary stats */}
       <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-2.5 text-center">
-          <p className="text-lg font-bold text-emerald-600">{session.completedCount}</p>
-          <p className="text-[9px] uppercase tracking-wider text-slate-500">Completed</p>
+        <div className="rounded-xl border border-violet-500/20 bg-violet-500/5 p-2.5 text-center">
+          <p className="text-lg font-bold text-violet-600">{session.completedCount}</p>
+          <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Completed</p>
         </div>
         {session.lateCount > 0 && (
           <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-2.5 text-center">
             <p className="text-lg font-bold text-amber-600">{session.lateCount}</p>
-            <p className="text-[9px] uppercase tracking-wider text-slate-500">Late</p>
+            <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Late</p>
           </div>
         )}
         {session.missedCount > 0 && (
           <div className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-2.5 text-center">
             <p className="text-lg font-bold text-rose-600">{session.missedCount}</p>
-            <p className="text-[9px] uppercase tracking-wider text-slate-500">Missed</p>
+            <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Missed</p>
           </div>
         )}
         {session.suspiciousFlags > 0 && (
           <div className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-2.5 text-center">
             <p className="text-lg font-bold text-rose-600">{session.suspiciousFlags}</p>
-            <p className="text-[9px] uppercase tracking-wider text-slate-500">Flagged</p>
+            <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Flagged</p>
           </div>
         )}
       </div>
 
       {/* Report summary text */}
       {session.report && (
-        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-600">Patrol Report</p>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{session.report}</p>
+        <div className="rounded-xl border border-violet-500/20 bg-violet-500/5 p-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-violet-600">Patrol Report</p>
+          <p className="mt-1 text-xs leading-relaxed text-foreground">{session.report}</p>
         </div>
       )}
 
       {/* Checkpoint details */}
       {isLoading ? (
         <div className="flex items-center justify-center py-8">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-emerald-500" />
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-violet-500" />
         </div>
       ) : detail?.checkpoints ? (
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Checkpoint Verifications</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">Checkpoint Verifications</p>
           <div className="space-y-2">
             {detail.checkpoints.map((c: any) => {
               const v = c.verification
@@ -979,34 +999,34 @@ function GuardPatrolReport({ session, onBack }: { session: PatrolSession; onBack
               return (
                 <div key={c.id} className={cn(
                   'rounded-xl border p-3',
-                  isDone ? 'border-emerald-500/20 bg-emerald-500/5' : isMissed ? 'border-rose-500/20 bg-rose-500/5' : 'border-slate-200/70 bg-white dark:border-slate-800 dark:bg-slate-900'
+                  isDone ? 'border-violet-500/20 bg-violet-500/5' : isMissed ? 'border-rose-500/20 bg-rose-500/5' : 'glass border-white/10 bg-white/5'
                 )}>
                   <div className="flex items-center gap-2">
                     <span className={cn(
                       'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold',
-                      isDone ? 'bg-emerald-500 text-white' : isMissed ? 'bg-rose-500 text-white' : 'bg-slate-200 text-slate-500 dark:bg-slate-700'
+                      isDone ? 'bg-violet-500 text-white' : isMissed ? 'bg-rose-500 text-white' : 'bg-slate-200 text-muted-foreground dark:bg-slate-700'
                     )}>
                       {isDone ? <CheckCircle2 className="h-4 w-4" /> : c.sequence}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-slate-800 dark:text-slate-100">{c.code} · {c.name}</p>
+                      <p className="text-xs font-medium text-foreground">{c.code} · {c.name}</p>
                       {v ? (
-                        <p className="text-[10px] text-slate-400">
+                        <p className="text-[10px] text-muted-foreground/70">
                           {v.capturedAt ? format(v.capturedAt, 'HH:mm:ss') : '—'} ·
                           {' '}{v.distanceToCheckpoint >= 0 ? `${Math.round(v.distanceToCheckpoint)}m` : 'no GPS'} ·
                           {' '}{v.timingStatus.replace(/_/g, ' ')}
                         </p>
                       ) : (
-                        <p className="text-[10px] text-slate-400">Not verified</p>
+                        <p className="text-[10px] text-muted-foreground/70">Not verified</p>
                       )}
                     </div>
                     {v?.status && (
                       <span className={cn(
                         'rounded-md px-1.5 py-0.5 text-[9px] font-semibold',
-                        v.status === 'VERIFIED' ? 'bg-emerald-500/15 text-emerald-600' :
+                        v.status === 'VERIFIED' ? 'bg-violet-500/15 text-violet-600' :
                         v.status === 'FLAGGED' ? 'bg-amber-500/15 text-amber-600' :
                         v.status === 'MISSED' ? 'bg-rose-500/15 text-rose-600' :
-                        'bg-slate-500/15 text-slate-500'
+                        'bg-slate-500/15 text-muted-foreground'
                       )}>{v.status}</span>
                     )}
                   </div>
@@ -1014,7 +1034,7 @@ function GuardPatrolReport({ session, onBack }: { session: PatrolSession; onBack
                     <img src={v.photoUrl} alt={c.code} className="mt-2 h-24 w-full rounded-lg object-cover" />
                   )}
                   {v?.notes && (
-                    <p className="mt-1.5 rounded bg-slate-50 p-1.5 text-[10px] text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">📝 {v.notes}</p>
+                    <p className="mt-1.5 rounded bg-slate-50 p-1.5 text-[10px] text-foreground dark:bg-slate-800/50">📝 {v.notes}</p>
                   )}
                 </div>
               )
@@ -1026,15 +1046,15 @@ function GuardPatrolReport({ session, onBack }: { session: PatrolSession; onBack
       {/* Incidents */}
       {detail?.incidents && detail.incidents.length > 0 && (
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Incidents Reported</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">Incidents Reported</p>
           <div className="space-y-2">
             {detail.incidents.map((i: any) => (
               <div key={i.id} className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium text-slate-800 dark:text-slate-100">{i.type.replace(/_/g, ' ')} · {i.severity}</p>
+                  <p className="text-xs font-medium text-foreground">{i.type.replace(/_/g, ' ')} · {i.severity}</p>
                   <Badge variant="outline" className="text-[9px]">{i.status}</Badge>
                 </div>
-                <p className="mt-1 text-[10px] text-slate-600 dark:text-slate-300">{i.description}</p>
+                <p className="mt-1 text-[10px] text-foreground">{i.description}</p>
               </div>
             ))}
           </div>
@@ -1048,13 +1068,13 @@ function GuardNotifications({ notifications }: { notifications: any[] }) {
   const unread = notifications.filter((n) => !n.read).length
   return (
     <div className="space-y-2">
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Notifications {unread > 0 && <span className="text-rose-500">({unread} unread)</span>}</p>
-      {notifications.length === 0 ? <p className="py-8 text-center text-sm text-slate-400">No notifications.</p> : (
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">Notifications {unread > 0 && <span className="text-rose-500">({unread} unread)</span>}</p>
+      {notifications.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground/70">No notifications.</p> : (
         notifications.slice(0, 15).map((n) => (
-          <div key={n.id} className={cn('rounded-xl border p-3', !n.read ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-slate-200/70 bg-white dark:border-slate-800 dark:bg-slate-900')}>
-            <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{n.title}</p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">{n.message}</p>
-            <p className="mt-1 text-[10px] text-slate-400">{safeDistanceToNow(n.createdAt)}</p>
+          <div key={n.id} className={cn('rounded-xl border p-3', !n.read ? 'border-violet-500/30 bg-violet-500/5' : 'glass border-white/10 bg-white/5')}>
+            <p className="text-sm font-medium text-foreground">{n.title}</p>
+            <p className="text-[11px] text-muted-foreground">{n.message}</p>
+            <p className="mt-1 text-[10px] text-muted-foreground/70">{safeDistanceToNow(n.createdAt)}</p>
           </div>
         ))
       )}
@@ -1065,23 +1085,23 @@ function GuardNotifications({ notifications }: { notifications: any[] }) {
 function GuardProfile({ guard, onSignOut }: { guard: Guard; onSignOut?: () => void }) {
   return (
     <div className="space-y-4">
-      <div className="flex flex-col items-center gap-2 rounded-2xl bg-gradient-to-br from-slate-900 to-emerald-900 p-5 text-white">
+      <div className="flex flex-col items-center gap-2 rounded-2xl bg-gradient-to-br from-slate-900 to-violet-900 p-5 text-white">
         <GuardAvatar name={guard.name} color={guard.avatarColor} size="lg" />
         <p className="font-bold">{guard.name}</p>
         <p className="text-xs text-slate-300">{guard.rank} · {guard.employeeId}</p>
         <StatusBadge status={guard.status} />
       </div>
       <div className="space-y-2">
-        {/* HIDDEN — Shift
+        {/* HIDDEN — Shift (uncomment to show)
         <ProfileRow icon={Activity} label="Shift" value={guard.shift} />
         */}
-        {/* HIDDEN — Rating
+        {/* HIDDEN — Rating (uncomment to show)
         <ProfileRow icon={ShieldCheck} label="Rating" value={`${guard.rating.toFixed(1)} / 5.0`} />
         */}
         <ProfileRow icon={UserIcon} label="Supervisor" value={guard.supervisor?.name ?? '—'} />
         <ProfileRow icon={Radio} label="License" value={guard.licenseNumber ?? '—'} />
         <ProfileRow icon={Clock} label="Hired" value={format(guard.hireDate, 'dd MMM yyyy')} />
-        {/* HIDDEN — Device
+        {/* HIDDEN — Device (uncomment to show)
         <ProfileRow icon={Activity} label="Device" value={guard.deviceInfo ?? '—'} />
         */}
       </div>
@@ -1098,19 +1118,19 @@ function GuardProfile({ guard, onSignOut }: { guard: Guard; onSignOut?: () => vo
 }
 function ProfileRow({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-slate-200/70 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-      <Icon className="h-4 w-4 text-slate-400" />
-      <span className="flex-1 text-xs text-slate-500">{label}</span>
-      <span className="text-sm font-medium text-slate-800 dark:text-slate-100">{value}</span>
+    <div className="flex items-center gap-3 glass rounded-xl border border-white/10 bg-white/5 p-3">
+      <Icon className="h-4 w-4 text-muted-foreground/70" />
+      <span className="flex-1 text-xs text-muted-foreground">{label}</span>
+      <span className="text-sm font-medium text-foreground">{value}</span>
     </div>
   )
 }
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-slate-200/70 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-      <p className="text-lg font-bold text-slate-800 dark:text-slate-100">{value}</p>
-      <p className="text-[10px] uppercase tracking-wider text-slate-400">{label}</p>
+    <div className="glass rounded-xl border border-white/10 bg-white/5 p-3">
+      <p className="text-lg font-bold text-foreground">{value}</p>
+      <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70">{label}</p>
     </div>
   )
 }
