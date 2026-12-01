@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
-import { Settings, Shield, Radio, Building2, Clock, Megaphone, Save } from 'lucide-react'
+import { Settings, Shield, Radio, Building2, Clock, Megaphone, Save, Plus, Pencil, Trash2, Check, X, CalendarClock } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAutoRefresh, RefreshControl } from '@/lib/use-auto-refresh'
 import type { SessionUser } from '@/lib/types'
@@ -116,6 +116,11 @@ export function SettingsView({ user }: { user: SessionUser }) {
         </SectionCard>
       </div>
 
+      {/* Schedule Names Management */}
+      <SectionCard title="Schedule Names" description="Manage the predefined patrol schedule names available in the Create Schedule dialog">
+        <ScheduleNamesManager />
+      </SectionCard>
+
       {/* Announcements */}
       <SectionCard title="Announcements" description="Broadcast messages to guards and supervisors">
         <div className="space-y-3">
@@ -171,6 +176,155 @@ function SettingRow({ icon: Icon, label, hint, children }: { icon: React.Compone
         </div>
       </div>
       <div className="flex items-center gap-2">{children}</div>
+    </div>
+  )
+}
+
+// ─── Schedule Names Manager ──────────────────────────────────────────────────
+function ScheduleNamesManager() {
+  const qc = useQueryClient()
+  const { data, isLoading } = useQuery({ queryKey: ['schedule-names'], queryFn: api.scheduleNames })
+  const names = data?.names ?? []
+
+  const [newName, setNewName] = React.useState('')
+  const [editingIdx, setEditingIdx] = React.useState<number | null>(null)
+  const [editValue, setEditValue] = React.useState('')
+
+  const addMutation = useMutation({
+    mutationFn: () => api.addScheduleName(newName),
+    onSuccess: () => {
+      toast.success('Schedule name added')
+      qc.invalidateQueries({ queryKey: ['schedule-names'] })
+      setNewName('')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+
+  const removeMutation = useMutation({
+    mutationFn: (name: string) => api.removeScheduleName(name),
+    onSuccess: () => {
+      toast.success('Schedule name removed')
+      qc.invalidateQueries({ queryKey: ['schedule-names'] })
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+
+  const renameMutation = useMutation({
+    mutationFn: () => api.renameScheduleName(names[editingIdx!], editValue),
+    onSuccess: () => {
+      toast.success('Schedule name renamed')
+      qc.invalidateQueries({ queryKey: ['schedule-names'] })
+      qc.invalidateQueries({ queryKey: ['schedules'] })
+      setEditingIdx(null)
+      setEditValue('')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+
+  const startEdit = (idx: number) => {
+    setEditingIdx(idx)
+    setEditValue(names[idx])
+  }
+
+  const cancelEdit = () => {
+    setEditingIdx(null)
+    setEditValue('')
+  }
+
+  if (isLoading) return <p className="text-xs text-muted-foreground/70">Loading schedule names...</p>
+
+  return (
+    <div className="space-y-3">
+      {/* Add new name */}
+      <div className="flex gap-2">
+        <Input
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+          placeholder="e.g. Night Patrol – Building C"
+          className="glass flex-1"
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && newName.trim() && !addMutation.isPending) {
+              addMutation.mutate()
+            }
+          }}
+        />
+        <Button
+          onClick={() => addMutation.mutate()}
+          disabled={!newName.trim() || addMutation.isPending}
+          className="bg-violet-600 hover:bg-violet-700"
+          size="sm"
+        >
+          <Plus className="mr-1 h-4 w-4" /> Add
+        </Button>
+      </div>
+
+      {/* List of names */}
+      <div className="space-y-1.5">
+        {names.length === 0 && (
+          <p className="text-xs text-muted-foreground/70 py-2 text-center">No schedule names configured.</p>
+        )}
+        {names.map((name, idx) => (
+          <div
+            key={name}
+            className="group glass flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2"
+          >
+            <CalendarClock className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50" />
+            {editingIdx === idx ? (
+              <>
+                <Input
+                  value={editValue}
+                  onChange={(e) => setEditValue(e.target.value)}
+                  className="glass flex-1 h-7 text-xs"
+                  autoFocus
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && editValue.trim() && !renameMutation.isPending) {
+                      renameMutation.mutate()
+                    } else if (e.key === 'Escape') {
+                      cancelEdit()
+                    }
+                  }}
+                />
+                <Button variant="ghost" size="icon" className="h-7 w-7 text-emerald-500" onClick={() => renameMutation.mutate()} disabled={!editValue.trim() || renameMutation.isPending}>
+                  <Check className="h-3.5 w-3.5" />
+                </Button>
+                <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={cancelEdit}>
+                  <X className="h-3.5 w-3.5" />
+                </Button>
+              </>
+            ) : (
+              <>
+                <span className="flex-1 text-xs font-medium text-foreground truncate">{name}</span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 opacity-0 transition-opacity group-hover:opacity-100 text-muted-foreground hover:text-violet-500"
+                  onClick={() => startEdit(idx)}
+                  title="Rename"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 opacity-0 transition-opacity group-hover:opacity-100 text-muted-foreground hover:text-rose-500"
+                  onClick={() => {
+                    if (confirm(`Remove "${name}" from the schedule name list?\n\nExisting schedules with this name will keep their name — only the dropdown list is affected.`)) {
+                      removeMutation.mutate(name)
+                    }
+                  }}
+                  title="Remove"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <p className="text-[10px] text-muted-foreground/50">
+        {names.length} schedule name{names.length !== 1 ? 's' : ''} configured. These names appear in the Create Schedule dialog dropdown.
+      </p>
     </div>
   )
 }

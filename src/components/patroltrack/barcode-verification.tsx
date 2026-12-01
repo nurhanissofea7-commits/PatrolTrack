@@ -95,14 +95,11 @@ export function BarcodeVerification({
 
   return (
     <div className="space-y-4">
-      <div className="glass rounded-xl border border-white/10 bg-white/5 p-3">
+       <div className="glass rounded-xl border border-white/10 bg-white/5 p-3">
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm font-semibold text-foreground">Checkpoint Verification</p>
             <p className="text-xs text-muted-foreground">{checkpointCode} · {checkpointName}</p>
-          </div>
-          <div className="flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-            <FlaskConical className="h-2.5 w-2.5" /> Test Mode
           </div>
         </div>
       </div>

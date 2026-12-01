@@ -229,6 +229,18 @@ export const api = {
   createNoticeRecipient: (body: { name: string; email: string; role: string; department?: string }) =>
     post<{ recipient: NoticeRecipientRecord }>('/api/notice-recipients', body),
   deleteNoticeRecipient: (id: string) => del<{ success: boolean }>(`/api/notice-recipients/${id}`),
+
+  // schedule names (admin only) — manage the list of predefined schedule names
+  scheduleNames: () => get<{ names: string[] }>('/api/schedule-names'),
+  addScheduleName: (name: string) => post<{ names: string[] }>('/api/schedule-names', { name }),
+  removeScheduleName: (name: string) => del<{ names: string[] }>(`/api/schedule-names?name=${encodeURIComponent(name)}`),
+  renameScheduleName: (oldName: string, newName: string) =>
+    patch<{ names: string[] }>('/api/schedule-names', { oldName, newName }),
+
+  // schedule management — update and delete
+  updateSchedule: (id: string, body: Record<string, unknown>) =>
+    patch<{ schedule: any }>(`/api/schedules/${id}`, body),
+  deleteSchedule: (id: string) => del<{ success: boolean }>(`/api/schedules/${id}`),
 }
 
 export interface UserSummary {

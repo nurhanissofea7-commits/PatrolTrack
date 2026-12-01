@@ -52,8 +52,6 @@ const NAV: NavItem[] = [
   // { id: 'audit', label: 'Audit Logs', icon: ScrollText, adminOnly: true },
   { id: 'users', label: 'User Management', icon: UserCog, adminOnly: true },
   { id: 'settings', label: 'Settings', icon: Settings, adminOnly: true },
-  { id: 'users', label: 'User Management', icon: UserCog, adminOnly: true },
-  { id: 'settings', label: 'Settings', icon: Settings, adminOnly: true },
   { id: 'notice', label: 'Notice', icon: Mail, supervisorOnly: true },
 ]
 

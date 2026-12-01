@@ -24,7 +24,9 @@ import {
   Home, MapPinned, History, Bell, User as UserIcon, Siren, Camera, CheckCircle2,
   ChevronRight, X, AlertTriangle, Wifi, BatteryMedium, Radio, Clock, ShieldCheck,
    Navigation, ChevronLeft, Plus, Activity, WifiOff, LogOut, Lock, MapPin, Phone,
-  ScanLine, CheckSquare, FileCheck, ArrowRight,
+    ScanLine, CheckSquare, FileCheck, ArrowRight,
+  PackageX, Eye, Flame, CarFront, UserX, Wrench, MoreHorizontal,
+  Camera as CameraIcon, Image as ImageIcon, Trash2, ShieldAlert, Send,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { safeFormat as format, safeDistanceToNow } from '@/lib/dates'
@@ -646,7 +648,7 @@ function GuardPatrol({ guard, activeSession, fullSession, mySchedules, onSession
         <Button variant="outline" onClick={() => setShowIncident(true)} className="w-full">
           <AlertTriangle className="mr-1.5 h-4 w-4" /> Report Incident
         </Button>
-        <IncidentSheet open={showIncident} onOpenChange={setShowIncident} guardId={guard.id} sessionId={null} />
+                <IncidentSheet open={showIncident} onOpenChange={setShowIncident} guardId={guard.id} sessionId={null} guardName={guard.name} />
       </div>
     )
   }
@@ -840,7 +842,7 @@ function GuardPatrol({ guard, activeSession, fullSession, mySchedules, onSession
       />
 
       {/* ─── Incident sheet ────────────────────────────────────── */}
-      <IncidentSheet open={showIncident} onOpenChange={setShowIncident} guardId={guard.id} sessionId={activeSession.id} />
+            <IncidentSheet open={showIncident} onOpenChange={setShowIncident} guardId={guard.id} sessionId={activeSession.id} guardName={guard.name} patrolName={activeSession.routeName} />
     </div>
   )
 }
@@ -1207,16 +1209,13 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
           {/* ─── Step 1: Barcode Verification ─────────────────────── */}
           {step === 'barcode' && (
             <>
-              {/* Checkpoint context card */}
+                            {/* Checkpoint context card */}
               <div className="glass mb-3 rounded-xl border border-white/10 bg-white/5 p-3">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-bold text-foreground">{checkpoint.code} · {checkpoint.name}</p>
                     {patrolName && <p className="text-[11px] text-muted-foreground">{patrolName}</p>}
                     {guardName && <p className="text-[10px] text-muted-foreground/70">Guard: {guardName}</p>}
-                  </div>
-                  <div className="flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                    <ScanLine className="h-2.5 w-2.5" /> Test Mode
                   </div>
                 </div>
               </div>
@@ -1573,65 +1572,506 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
 
 // ─── Incident sheet ─────────────────────────────────────────────────────────
 const INCIDENT_TYPES: IncidentType[] = ['THEFT', 'SUSPICIOUS', 'DAMAGE', 'FIRE', 'ACCIDENT', 'ACCESS', 'EQUIPMENT', 'HAZARD', 'OTHER']
-function IncidentSheet({ open, onOpenChange, guardId, sessionId }: { open: boolean; onOpenChange: (o: boolean) => void; guardId: string; sessionId: string | null }) {
+
+// Incident type config — icons + labels
+const INCIDENT_CONFIG: Record<string, { icon: React.ComponentType<{ className?: string }>; label: string }> = {
+  THEFT: { icon: PackageX, label: 'Theft' },
+  SUSPICIOUS: { icon: Eye, label: 'Suspicious' },
+  DAMAGE: { icon: AlertTriangle, label: 'Damage' },
+  FIRE: { icon: Flame, label: 'Fire' },
+  ACCIDENT: { icon: CarFront, label: 'Accident' },
+  ACCESS: { icon: UserX, label: 'Access' },
+  EQUIPMENT: { icon: Wrench, label: 'Equipment' },
+  HAZARD: { icon: AlertTriangle, label: 'Hazard' },
+  OTHER: { icon: MoreHorizontal, label: 'Other' },
+}
+
+// Severity config — colors + descriptions
+const SEVERITY_CONFIG: Record<string, { label: string; color: string; bg: string; border: string; desc: string }> = {
+  LOW: { label: 'Low', color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-500/10', border: 'border-sky-500', desc: 'Minor issue that does not require immediate intervention.' },
+  MEDIUM: { label: 'Medium', color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-500/10', border: 'border-amber-500', desc: 'Requires attention or follow-up.' },
+  HIGH: { label: 'High', color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-500/10', border: 'border-orange-500', desc: 'Serious incident requiring prompt action.' },
+  CRITICAL: { label: 'Critical', color: 'text-rose-600 dark:text-rose-400', bg: 'bg-rose-500/10', border: 'border-rose-500', desc: 'Immediate danger or emergency requiring urgent response.' },
+}
+
+// Immediate actions
+const IMMEDIATE_ACTIONS = [
+  'Secured the area',
+  'Notified supervisor',
+  'Contacted emergency services',
+  'Assisted affected person',
+  'Monitored the situation',
+  'No action taken',
+  'Other',
+]
+
+function IncidentSheet({ open, onOpenChange, guardId, sessionId, guardName, patrolName }: {
+  open: boolean; onOpenChange: (o: boolean) => void; guardId: string; sessionId: string | null; guardName?: string; patrolName?: string
+}) {
+  const [view, setView] = React.useState<'form' | 'submitting' | 'confirmation'>('form')
   const [type, setType] = React.useState<IncidentType>('SUSPICIOUS')
   const [description, setDescription] = React.useState('')
   const [severity, setSeverity] = React.useState('MEDIUM')
+  const [photos, setPhotos] = React.useState<string[]>([])
+  const [actions, setActions] = React.useState<string[]>([])
+  const [otherAction, setOtherAction] = React.useState('')
+  const [result, setResult] = React.useState<any>(null)
+  const [reportTime, setReportTime] = React.useState<string>('')
+  const fileInputRef = React.useRef<HTMLInputElement>(null)
 
+  // Reset form when sheet opens, load draft if exists
+  React.useEffect(() => {
+    if (open) {
+      setView('form')
+      setReportTime(new Date().toLocaleString())
+      // Try to load draft
+      const draft = localStorage.getItem(`incident_draft_${guardId}`)
+      if (draft) {
+        try {
+          const d = JSON.parse(draft)
+          setType(d.type ?? 'SUSPICIOUS')
+          setDescription(d.description ?? '')
+          setSeverity(d.severity ?? 'MEDIUM')
+          setPhotos(d.photos ?? [])
+          setActions(d.actions ?? [])
+          setOtherAction(d.otherAction ?? '')
+        } catch {}
+      }
+    }
+  }, [open, guardId])
+
+  // Photo handling
+  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files
+    if (!files) return
+    Array.from(files).forEach((file) => {
+      const reader = new FileReader()
+      reader.onload = () => {
+        setPhotos((prev) => [...prev, reader.result as string])
+      }
+      reader.readAsDataURL(file)
+    })
+    e.target.value = ''
+  }
+
+  const removePhoto = (idx: number) => {
+    setPhotos((prev) => prev.filter((_, i) => i !== idx))
+  }
+
+  // Action toggle
+  const toggleAction = (action: string) => {
+    setActions((prev) => {
+      if (action === 'No action taken') {
+        return prev.includes(action) ? [] : [action]
+      }
+      const without = prev.filter((a) => a !== 'No action taken')
+      return without.includes(action) ? without.filter((a) => a !== action) : [...without, action]
+    })
+  }
+
+  // Save draft
+  const saveDraft = () => {
+    const draft = { type, description, severity, photos, actions, otherAction }
+    localStorage.setItem(`incident_draft_${guardId}`, JSON.stringify(draft))
+    toast.success('Draft saved')
+  }
+
+  // Submit
   const submit = useMutation({
     mutationFn: async () => {
       const pos = await getPosition().catch(() => ({ lat: 3.139, lng: 101.6869, accuracy: 6 }))
       const res = await fetch('/api/incidents', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ guardId, sessionId, type, description, severity, lat: pos.lat, lng: pos.lng, locationLabel: 'Patrol area', photoUrls: [] }),
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          guardId, sessionId, type, description, severity,
+          lat: pos.lat, lng: pos.lng, locationLabel: patrolName ?? 'Patrol area',
+          photoUrls: photos,
+        }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data?.error || 'Failed to submit')
       return data
     },
-    onSuccess: () => {
-      toast.success('Incident report submitted')
-      onOpenChange(false)
+    onSuccess: (data) => {
+      setResult(data)
+      setView('confirmation')
+      localStorage.removeItem(`incident_draft_${guardId}`)
       setDescription('')
+      setPhotos([])
+      setActions([])
+      setOtherAction('')
+      toast.success('Incident report submitted')
     },
-    onError: () => toast.error('Failed to submit'),
+    onError: (e: Error) => {
+      setView('form')
+      toast.error(e.message || 'Failed to submit')
+    },
   })
 
+  const handleSubmit = () => {
+    if (description.trim().length < 10) {
+      toast.error('Please provide a description (at least 10 characters)')
+      return
+    }
+    setView('submitting')
+    submit.mutate()
+  }
+
+  const handleClose = () => {
+    if (view === 'form' && (description || photos.length > 0)) {
+      if (!confirm('You have unsaved changes. Save as draft?')) {
+        localStorage.removeItem(`incident_draft_${guardId}`)
+      } else {
+        saveDraft()
+      }
+    }
+    onOpenChange(false)
+  }
+
+  const sev = SEVERITY_CONFIG[severity]
+  const isCritical = severity === 'CRITICAL'
+  const canSubmit = description.trim().length >= 10 && !submit.isPending
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full max-w-[400px] sm:max-w-[400px] overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-amber-500" /> Report Incident</SheetTitle>
-          <SheetDescription>Report a safety or security incident.</SheetDescription>
+    <Sheet open={open} onOpenChange={(o) => !o && handleClose()}>
+      <SheetContent className="w-full max-w-[400px] sm:max-w-[400px] p-0 overflow-y-auto">
+        {/* Header */}
+        <SheetHeader className="px-4 pt-4 pb-2 border-b border-white/10">
+          <SheetTitle className="flex items-center gap-2 text-base">
+            {view === 'form' && (
+              <button onClick={handleClose} className="text-muted-foreground hover:text-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+            {view === 'confirmation' && (
+              <button onClick={() => onOpenChange(false)} className="text-muted-foreground hover:text-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+            {view === 'form' && <><AlertTriangle className="h-5 w-5 text-amber-500" /> Report Incident</>}
+            {view === 'submitting' && 'Submitting...'}
+            {view === 'confirmation' && 'Incident Submitted'}
+          </SheetTitle>
+          <SheetDescription className="text-xs">
+            {view === 'form' && 'Record an incident encountered during your patrol.'}
+            {view === 'submitting' && 'Submitting your incident report...'}
+            {view === 'confirmation' && 'Your incident report has been submitted successfully.'}
+          </SheetDescription>
         </SheetHeader>
-        <div className="space-y-3 px-4 pb-6">
-          <div className="space-y-1.5">
-            <Label className="text-xs">Incident Type</Label>
-            <div className="grid grid-cols-3 gap-1.5">
-              {INCIDENT_TYPES.map((t) => (
-                <button key={t} onClick={() => setType(t)} className={cn('rounded-md border px-2 py-1.5 text-[11px] font-medium', type === t ? 'border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300' : 'border-slate-200 text-muted-foreground dark:border-slate-700')}>
-                  {t.charAt(0) + t.slice(1).toLowerCase()}
-                </button>
-              ))}
+
+        <div className="px-4 pb-6 pt-3">
+          {/* ─── Form View ───────────────────────────────────── */}
+          {view === 'form' && (
+            <div className="space-y-4">
+              {/* Section A: Incident Type */}
+              <div>
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">Incident Type</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {INCIDENT_TYPES.map((t) => {
+                    const cfg = INCIDENT_CONFIG[t]
+                    const Icon = cfg.icon
+                    const isSelected = type === t
+                    return (
+                      <button
+                        key={t}
+                        onClick={() => setType(t)}
+                        className={cn(
+                          'flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all active:scale-95',
+                          isSelected
+                            ? 'border-violet-500 bg-violet-500/10 ring-1 ring-violet-500/30'
+                            : 'border-white/10 bg-white/5 hover:border-white/20'
+                        )}
+                      >
+                        <div className={cn(
+                          'flex h-8 w-8 items-center justify-center rounded-lg transition-colors',
+                          isSelected ? 'bg-violet-500/20 text-violet-500' : 'bg-white/5 text-muted-foreground/70'
+                        )}>
+                          <Icon className="h-4 w-4" />
+                        </div>
+                        <span className={cn('text-[10px] font-medium', isSelected ? 'text-violet-600 dark:text-violet-400' : 'text-muted-foreground')}>
+                          {cfg.label}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Section B: Severity */}
+              <div>
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">Severity</p>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {Object.entries(SEVERITY_CONFIG).map(([key, cfg]) => {
+                    const isSelected = severity === key
+                    return (
+                      <button
+                        key={key}
+                        onClick={() => setSeverity(key)}
+                        className={cn(
+                          'rounded-lg border px-2 py-2 text-[10px] font-bold transition-all active:scale-95',
+                          isSelected
+                            ? cn(cfg.border, cfg.bg, cfg.color, 'ring-1')
+                            : 'border-white/10 bg-white/5 text-muted-foreground/70'
+                        )}
+                      >
+                        {cfg.label}
+                      </button>
+                    )
+                  })}
+                </div>
+                {/* Severity description */}
+                <p className={cn('mt-2 rounded-lg px-2.5 py-1.5 text-[10px]', sev.bg, sev.color)}>
+                  {sev.desc}
+                </p>
+                {/* Critical warning */}
+                {isCritical && (
+                  <div className="mt-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 animate-pulse">
+                    <div className="flex items-start gap-2">
+                      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+                      <div>
+                        <p className="text-xs font-bold text-rose-600 dark:text-rose-400">Critical Incident Warning</p>
+                        <p className="mt-0.5 text-[10px] text-rose-600 dark:text-rose-400/80">
+                          This incident requires urgent attention. Your supervisor will be prioritized for notification.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Section C: Description */}
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">Description</p>
+                  <span className={cn('text-[9px]', description.length < 10 ? 'text-amber-600' : 'text-muted-foreground/50')}>
+                    {description.length} / 10 min
+                  </span>
+                </div>
+                <Textarea
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  rows={3}
+                  placeholder="Describe what happened, what you observed, and any relevant details..."
+                  className="glass text-xs"
+                />
+                {description.length > 0 && description.length < 10 && (
+                  <p className="mt-1 text-[10px] text-amber-600">Description must be at least 10 characters</p>
+                )}
+              </div>
+
+              {/* Section D: Incident Context */}
+              <div className="glass rounded-xl border border-white/10 bg-white/5 p-3">
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">Incident Context</p>
+                <div className="space-y-1.5 text-xs">
+                  {guardName && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground/70">Guard</span>
+                      <span className="font-semibold text-foreground">{guardName}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground/70">Patrol</span>
+                    <span className="font-semibold text-foreground">{patrolName ?? 'No active patrol'}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground/70">Reported At</span>
+                    <span className="font-semibold text-foreground">{reportTime}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Section E: Evidence */}
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">Evidence (Optional)</p>
+                  <span className="text-[9px] text-muted-foreground/50">{photos.length} photo{photos.length !== 1 ? 's' : ''}</span>
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  multiple
+                  onChange={handlePhotoSelect}
+                  className="hidden"
+                />
+                <div className="flex flex-wrap gap-2">
+                  {/* Take photo button */}
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-white/15 bg-white/5 text-muted-foreground/70 transition-all hover:border-violet-500/40 hover:text-violet-500 active:scale-95"
+                  >
+                    <CameraIcon className="h-5 w-5" />
+                    <span className="text-[8px] font-medium">Take Photo</span>
+                  </button>
+                  {/* Photo previews */}
+                  {photos.map((photo, idx) => (
+                    <div key={idx} className="group relative h-20 w-20 overflow-hidden rounded-xl border border-white/10">
+                      <img src={photo} alt={`Evidence ${idx + 1}`} className="h-full w-full object-cover" />
+                      <button
+                        onClick={() => removePhoto(idx)}
+                        className="absolute right-0 top-0 flex h-5 w-5 items-center justify-center rounded-bl-lg rounded-tr-xl bg-rose-500/80 text-white transition-opacity"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-[10px] text-muted-foreground/50">
+                  Do not put yourself at risk to collect evidence.
+                </p>
+              </div>
+
+              {/* Section F: Immediate Actions */}
+              <div>
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">Immediate Actions Taken</p>
+                <div className="space-y-1.5">
+                  {IMMEDIATE_ACTIONS.map((action) => {
+                    const isSelected = actions.includes(action)
+                    const isOther = action === 'Other'
+                    return (
+                      <div key={action}>
+                        <button
+                          onClick={() => toggleAction(action)}
+                          className={cn(
+                            'flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-all',
+                            isSelected
+                              ? 'border-violet-500 bg-violet-500/10'
+                              : 'border-white/10 bg-white/5 hover:border-white/20'
+                          )}
+                        >
+                          <div className={cn(
+                            'flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-all',
+                            isSelected ? 'border-violet-500 bg-violet-500' : 'border-white/20'
+                          )}>
+                            {isSelected && <CheckCircle2 className="h-3 w-3 text-white" />}
+                          </div>
+                          <span className={cn('text-xs', isSelected ? 'text-foreground font-medium' : 'text-muted-foreground')}>
+                            {action}
+                          </span>
+                        </button>
+                        {/* Other text field */}
+                        {isOther && isSelected && (
+                          <Input
+                            value={otherAction}
+                            onChange={(e) => setOtherAction(e.target.value)}
+                            placeholder="Describe the action taken..."
+                            className="glass mt-1.5 text-xs"
+                          />
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Submit + Save Draft */}
+              <div className="space-y-2 pt-1">
+                <Button
+                  onClick={handleSubmit}
+                  disabled={!canSubmit}
+                  className={cn('w-full', isCritical ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-600 hover:bg-amber-700')}
+                >
+                  <Send className="mr-1.5 h-4 w-4" /> Submit Incident Report
+                </Button>
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={saveDraft} className="flex-1 text-xs">
+                    Save Draft
+                  </Button>
+                  <Button variant="ghost" onClick={handleClose} className="flex-1 text-xs">
+                    Cancel
+                  </Button>
+                </div>
+              </div>
             </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Severity</Label>
-            <div className="grid grid-cols-4 gap-1.5">
-              {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((s) => (
-                <button key={s} onClick={() => setSeverity(s)} className={cn('rounded-md border px-2 py-1.5 text-[11px] font-medium', severity === s ? 'border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'border-slate-200 text-muted-foreground dark:border-slate-700')}>
-                  {s}
-                </button>
-              ))}
+          )}
+
+          {/* ─── Submitting View ─────────────────────────────── */}
+          {view === 'submitting' && (
+            <div className="flex flex-col items-center justify-center gap-3 py-12">
+              <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-amber-500" />
+              <p className="text-sm font-medium text-foreground">Submitting incident report...</p>
+              <p className="text-[11px] text-muted-foreground">Recording incident details and notifying supervisor</p>
             </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Description</Label>
-            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={4} placeholder="Describe what happened..." />
-          </div>
-          <Button onClick={() => submit.mutate()} disabled={!description || submit.isPending} className="w-full bg-amber-600 hover:bg-amber-700">
-            {submit.isPending ? 'Submitting...' : 'Submit Report'}
-          </Button>
+          )}
+
+          {/* ─── Confirmation View ───────────────────────────── */}
+          {view === 'confirmation' && result && (
+            <div className="space-y-3">
+              {/* Success banner */}
+              <div className="rounded-xl bg-violet-500/10 p-4 text-center">
+                <CheckCircle2 className="mx-auto h-12 w-12 text-violet-500" />
+                <p className="mt-2 text-lg font-bold text-violet-700 dark:text-violet-300">Incident Report Submitted</p>
+                <p className="mt-1 text-xs text-muted-foreground">Your incident has been recorded and submitted for review.</p>
+              </div>
+
+              {/* Incident details */}
+              <div className="glass rounded-xl border border-white/10 bg-white/5 p-3 space-y-2">
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70">Incident Details</p>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <p className="text-muted-foreground/70">Incident ID</p>
+                    <p className="font-semibold text-foreground">{result.incident?.id?.slice(0, 8) ?? '—'}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground/70">Category</p>
+                    <p className="font-semibold text-foreground">{INCIDENT_CONFIG[type]?.label ?? type}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground/70">Severity</p>
+                    <p className={cn('font-semibold', sev.color)}>{sev.label}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground/70">Status</p>
+                    <p className="font-semibold text-violet-600 dark:text-violet-400">Submitted</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground/70">Patrol</p>
+                    <p className="font-semibold text-foreground">{patrolName ?? 'No active patrol'}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground/70">Reported At</p>
+                    <p className="font-semibold text-foreground">{reportTime}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Supervisor notification */}
+              <div className="glass rounded-xl border border-white/10 bg-white/5 p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-muted-foreground">Supervisor Notification</span>
+                  <span className="flex items-center gap-1 text-xs font-semibold text-violet-600 dark:text-violet-400">
+                    <CheckCircle2 className="h-3 w-3" /> Sent
+                  </span>
+                </div>
+              </div>
+
+              {/* Evidence summary */}
+              {photos.length > 0 && (
+                <div className="glass rounded-xl border border-white/10 bg-white/5 p-3">
+                  <p className="mb-2 text-[10px] uppercase tracking-wider text-muted-foreground/70">Evidence Attached</p>
+                  <div className="flex gap-2">
+                    {photos.slice(0, 4).map((photo, idx) => (
+                      <div key={idx} className="h-16 w-16 overflow-hidden rounded-lg border border-white/10">
+                        <img src={photo} alt={`Evidence ${idx + 1}`} className="h-full w-full object-cover" />
+                      </div>
+                    ))}
+                    {photos.length > 4 && (
+                      <div className="flex h-16 w-16 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[10px] text-muted-foreground">
+                        +{photos.length - 4}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Actions */}
+              <Button onClick={() => onOpenChange(false)} className="w-full bg-violet-600 hover:bg-violet-700">
+                <Navigation className="mr-1.5 h-4 w-4" /> Return to Patrol
+              </Button>
+            </div>
+          )}
         </div>
       </SheetContent>
     </Sheet>
