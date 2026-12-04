@@ -71,7 +71,7 @@ export function useAutoRefresh(pageKey: string, defaultInterval: number, queryKe
 }
 
 export function RefreshControl({
-  intervalMs, onIntervalChange, onManualRefresh, isRefreshing,
+  intervalMs, onIntervalChange, onManualRefresh, lastUpdated, isRefreshing,
 }: {
   intervalMs: RefreshInterval
   onIntervalChange: (v: RefreshInterval) => void
@@ -81,9 +81,16 @@ export function RefreshControl({
   connectionOk: boolean
   isEnabled: boolean
 }) {
+  const formatTime = (d: Date) =>
+    d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+
   return (
     <div className="flex items-center gap-2">
-      <Select value={String(intervalMs)} onValueChange={(v) => onIntervalChange(v === 'false' ? false : parseInt(v) as RefreshInterval)}>
+      {/* Interval selector */}
+      <Select
+        value={String(intervalMs)}
+        onValueChange={(v) => onIntervalChange(v === 'false' ? false : parseInt(v) as RefreshInterval)}
+      >
         <SelectTrigger className="h-7 w-[70px] text-[10px]">
           <Zap className="mr-1 h-3 w-3" />
           <SelectValue />
@@ -96,9 +103,24 @@ export function RefreshControl({
           <SelectItem value="false">Off</SelectItem>
         </SelectContent>
       </Select>
-      <Button variant="ghost" size="sm" className="h-7 px-2" onClick={onManualRefresh} disabled={isRefreshing}>
+
+      {/* Manual refresh button */}
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-7 px-2"
+        onClick={onManualRefresh}
+        disabled={isRefreshing}
+      >
         <RefreshCw className={cn('h-3.5 w-3.5', isRefreshing && 'animate-spin')} />
       </Button>
+
+      {/* Last refresh time */}
+      {lastUpdated && (
+        <span className="text-[9px] text-muted-foreground/50">
+          · {formatTime(lastUpdated)}
+        </span>
+      )}
     </div>
   )
 }
