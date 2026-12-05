@@ -207,8 +207,7 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
                   <div className="absolute inset-0 animate-ping rounded-xl bg-violet-500/30" style={{ animationDuration: '3s' }} />
                   <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-400 via-violet-500 to-fuchsia-600 shadow-2xl shadow-violet-500/40">
                     <svg className="h-8 w-8 text-white" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4" strokeWidth={3} />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1 7-2.5C14.5 4 17 5 19 5a1 1 0 0 1 1 1z" />
                     </svg>
                   </div>
                 </div>
@@ -262,7 +261,7 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
                 <div className="relative mb-3">
                   <div className="absolute inset-0 animate-ping rounded-2xl bg-violet-500/30" />
                   <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-400 to-violet-600 shadow-lg shadow-violet-500/40">
-                    <svg className="h-9 w-9 text-white" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" /></svg>
+                    <svg className="h-9 w-9 text-white" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1 7-2.5C14.5 4 17 5 19 5a1 1 0 0 1 1 1z" /></svg>
                   </div>
                 </div>
                 <h1 className="text-2xl font-bold text-white">PatrolTrack</h1>

@@ -100,12 +100,20 @@ export function DashboardView({ liveGuards: realtimeGuards, onSelectGuard, onNav
   return (
     <div className="space-y-6 p-4 sm:p-6">
       {/* Greeting banner */}
-      <div className="glass overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-violet-900/40 via-slate-900/40 to-fuchsia-900/30 p-6 text-white shadow-2xl shadow-violet-500/10">
+      <div className={cn(
+        'overflow-hidden rounded-xl border p-6 shadow-lg transition-colors',
+        /* Light mode: subtle lavender-to-light-purple gradient with strong contrast */
+        'bg-gradient-to-br from-violet-100 via-violet-50 to-fuchsia-100 border-violet-200/70 text-slate-900 shadow-violet-500/10',
+        /* Dark mode: ORIGINAL appearance — unchanged */
+        'dark:bg-gradient-to-br dark:from-violet-900/40 dark:via-slate-900/40 dark:to-fuchsia-900/30 dark:border-white/10 dark:text-white dark:shadow-2xl dark:shadow-violet-500/10',
+        /* Frosted glass effect — kept for both modes */
+        'glass'
+      )}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-sm font-medium text-violet-300">Operations Dashboard</p>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight">Sentinel Security — Live Operations</h2>
-            <p className="mt-1 text-sm text-slate-300">Real-time guard tracking, checkpoint verification and incident monitoring across all sites.</p>
+            <p className="text-sm font-semibold text-violet-700 dark:text-violet-300">Operations Dashboard</p>
+            <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Sentinel Security — Live Operations</h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Real-time guard tracking, checkpoint verification and incident monitoring across all sites.</p>
           </div>
           <div className="flex flex-col items-end gap-3">
             {/* Auto-refresh control */}
@@ -119,17 +127,31 @@ export function DashboardView({ liveGuards: realtimeGuards, onSelectGuard, onNav
               isEnabled={autoRefresh.isEnabled}
             />
             <div className="flex items-center gap-4">
-            <div className="glass rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-center">
-              <p className="text-2xl font-bold text-violet-300">{stats?.guardsOnPatrol ?? '—'}</p>
-              <p className="text-[10px] uppercase tracking-wider text-slate-300">On Patrol</p>
+            <div className={cn(
+              'glass rounded-lg border px-4 py-2 text-center',
+              /* Light mode: solid white with violet accent border + subtle shadow */
+              'bg-white/95 border-violet-200 shadow-sm shadow-violet-500/5',
+              /* Dark mode: original translucent */
+              'dark:bg-white/5 dark:border-white/10 dark:shadow-none'
+            )}>
+              <p className="text-2xl font-bold text-violet-700 dark:text-violet-300">{stats?.guardsOnPatrol ?? '—'}</p>
+              <p className="text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-300">On Patrol</p>
             </div>
-            <div className="glass rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-center">
-              <p className="text-2xl font-bold text-sky-400">{stats?.guardsOnDuty ?? '—'}</p>
-              <p className="text-[10px] uppercase tracking-wider text-slate-300">On Duty</p>
+            <div className={cn(
+              'glass rounded-lg border px-4 py-2 text-center',
+              'bg-white/95 border-sky-200 shadow-sm shadow-sky-500/5',
+              'dark:bg-white/5 dark:border-white/10 dark:shadow-none'
+            )}>
+              <p className="text-2xl font-bold text-sky-700 dark:text-sky-400">{stats?.guardsOnDuty ?? '—'}</p>
+              <p className="text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-300">On Duty</p>
             </div>
-            <div className="glass rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-center">
-              <p className="text-2xl font-bold text-rose-400">{stats?.activeEmergencies ?? '0'}</p>
-              <p className="text-[10px] uppercase tracking-wider text-slate-300">Emergencies</p>
+            <div className={cn(
+              'glass rounded-lg border px-4 py-2 text-center',
+              'bg-white/95 border-rose-200 shadow-sm shadow-rose-500/5',
+              'dark:bg-white/5 dark:border-white/10 dark:shadow-none'
+            )}>
+              <p className="text-2xl font-bold text-rose-700 dark:text-rose-400">{stats?.activeEmergencies ?? '0'}</p>
+              <p className="text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-300">Emergencies</p>
             </div>
           </div>
           </div>
@@ -139,7 +161,7 @@ export function DashboardView({ liveGuards: realtimeGuards, onSelectGuard, onNav
       {/* Overview cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 xl:grid-cols-6">
         {statsLoading ? (
-          Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-28 animate-pulse rounded-xl bg-white/5" />)
+          Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-28 animate-pulse rounded-xl bg-black/5 dark:bg-white/5" />)
         ) : (
           <>
             <StatCard label="Guards On Duty" value={stats?.guardsOnDuty ?? 0} sub={`of ${stats?.totalGuards ?? 0} total`} icon={Users} tone="sky" />
@@ -204,7 +226,7 @@ export function DashboardView({ liveGuards: realtimeGuards, onSelectGuard, onNav
                     )}
                   >
                     {t.label}
-                    <span className="ml-0.5 rounded-full bg-white/10 px-1 text-[9px]">{t.count}</span>
+                    <span className="ml-0.5 rounded-full bg-black/10 px-1 text-[9px] dark:bg-white/10">{t.count}</span>
                   </button>
                 ))}
               </div>
@@ -231,7 +253,7 @@ export function DashboardView({ liveGuards: realtimeGuards, onSelectGuard, onNav
                 {sortedPatrols.length > 5 && (
                   <button
                     onClick={() => onNavigate('schedules')}
-                    className="mt-3 flex w-full items-center justify-center gap-1 rounded-lg border border-white/10 bg-white/5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground hover:border-violet-500/30"
+                    className="mt-3 flex w-full items-center justify-center gap-1 rounded-lg border border-black/10 bg-black/5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground hover:border-violet-500/30 dark:border-white/10 dark:bg-white/5"
                   >
                     +{sortedPatrols.length - 5} more active patrol{sortedPatrols.length - 5 > 1 ? 's' : ''} — View All →
                   </button>

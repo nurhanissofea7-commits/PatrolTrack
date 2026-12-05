@@ -20,7 +20,6 @@ export const metadata: Metadata = {
   title: "PatrolTrack — Security Patrol Management",
   description: "Real-time security guard patrol management, checkpoint verification, GPS tracking and incident reporting.",
   keywords: ["PatrolTrack", "security", "patrol management", "guard tracking", "checkpoint verification"],
-  icons: { icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg" },
 };
 
 export default function RootLayout({

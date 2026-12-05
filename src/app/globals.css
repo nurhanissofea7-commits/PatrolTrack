@@ -182,20 +182,24 @@
   -webkit-backdrop-filter: blur(28px) saturate(180%);
 }
 
-/* ─── Light mode fix: ensure glass cards are visible ───
+/* ─── Light mode fix : ensure glass cards are visible ───
    In light mode, bg-white/5 (5% opacity) is nearly invisible on a light background.
    This override targets ONLY glass elements that use bg-white (the card pattern in
-   management views), giving them a visible background and border in light mode.
+   management views), giving them a visible background in light mode.
+   Border color is NOT set here — it's handled by the rule below so that elements
+   with explicit colored borders (border-violet-200, border-sky-200, etc.) keep
+   their accent colors in light mode.
    Dark mode is unaffected. The login screen (bg-slate-900) and SOS alert (bg-slate-950)
    are NOT affected since they don't use bg-white. */
 :root:not(.dark) .glass[class*="bg-white"] {
   background-color: oklch(1 0 0 / 0.82);
-  border-color: oklch(0.5 0 0 / 0.15);
 }
 
 /* Light mode: make glass borders visible on topbar/sidebar (which use bg-background/bg-sidebar,
-   not bg-white). Excludes dark-backgrounded elements like login card and SOS alert. */
-:root:not(.dark) .glass[class*="border-white"]:not([class*="bg-slate-9"]):not([class*="bg-black"]) {
+   not bg-white). Excludes dark-backgrounded elements like login card and SOS alert.
+   Also excludes elements that have explicit colored borders (border-violet, border-sky,
+   border-rose, border-emerald, border-amber) so accent-colored borders are preserved. */
+:root:not(.dark) .glass[class*="border-white"]:not([class*="bg-slate-9"]):not([class*="bg-black"]):not([class*="border-violet"]):not([class*="border-sky"]):not([class*="border-rose"]):not([class*="border-emerald"]):not([class*="border-amber"]) {
   border-color: oklch(0.5 0 0 / 0.15);
 }
 
