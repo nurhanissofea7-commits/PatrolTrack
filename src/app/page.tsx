@@ -36,14 +36,6 @@ export default function Home() {
 
   const realtime = useRealtime()
 
-  // Toast on incoming SOS
-  React.useEffect(() => {
-    if (realtime.sosAlert) {
-      toast.error(`🚨 EMERGENCY SOS — ${realtime.sosAlert.guardName}`, { description: realtime.sosAlert.locationLabel ?? 'Unknown location' })
-      realtime.clearSos()
-    }
-  }, [realtime.sosAlert, realtime.clearSos])
-
   // Toast on incoming notification
   React.useEffect(() => {
     if (realtime.notification) {
