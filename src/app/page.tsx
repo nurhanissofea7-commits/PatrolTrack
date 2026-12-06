@@ -76,7 +76,7 @@ export default function Home() {
 
   // Security guards get the mobile app interface directly — no supervisor dashboard.
   if (user.role === 'GUARD') {
-    return <GuardMode onSignOut={handleLogout} onSOS={realtime.activateSos} />
+    return <GuardMode onSignOut={handleLogout} onSOS={realtime.activateSos} initialGuardId={user.guardId} />
   }
 
   return (

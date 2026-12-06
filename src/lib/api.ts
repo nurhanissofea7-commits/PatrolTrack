@@ -175,6 +175,7 @@ export const api = {
   emergency: () => get<{ alerts: { id: string; guardId: string; guardName: string; lat: number; lng: number; accuracy: number; locationLabel: string | null; status: string; message: string | null; acknowledgedAt: string | null; resolvedAt: string | null; createdAt: string }[] }>('/api/emergency'),
   activateSOS: (body: { lat: number; lng: number; accuracy: number; locationLabel?: string; message?: string }) =>
     post<{ alert: { id: string } }>('/api/emergency', body),
+  resolveEmergency: (guardId: string) => post('/api/emergency/resolve', { guardId }),
   resolveSOS: (id: string, status: string = 'RESOLVED') => patch(`/api/emergency/${id}`, { status }),
 
   // audit

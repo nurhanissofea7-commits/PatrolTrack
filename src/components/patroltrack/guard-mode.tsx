@@ -45,20 +45,21 @@ const SAFETY_CHECKLIST = [
   { q: 'Are there any safety hazards?', critical: true, issueOn: 'YES' as const, category: 'Safety Hazard' },
 ]
 
-export function GuardMode({ onClose, onSignOut, onSOS }: { onClose?: () => void; onSignOut?: () => void; onSOS?: (data: { guardId: string; guardName: string; lat: number; lng: number; accuracy: number; locationLabel?: string; message?: string }) => void }) {
+export function GuardMode({ onClose, onSignOut, onSOS, initialGuardId }: { onClose?: () => void; onSignOut?: () => void; onSOS?: (data: { guardId: string; guardName: string; lat: number; lng: number; accuracy: number; locationLabel?: string; message?: string }) => void; initialGuardId?: string | null }) {
   const [tab, setTab] = React.useState<Tab>('home')
-  const [guardId, setGuardId] = React.useState<string | null>(null)
+  const [guardId, setGuardId] = React.useState<string | null>(initialGuardId ?? null)
   const qc = useQueryClient()
 
   const { data: guardsData } = useQuery({ queryKey: ['guards'], queryFn: api.guards })
   const guards = guardsData?.guards ?? []
   React.useEffect(() => {
-    if (!guardId && guards.length) {
-      // default to Ahmad (the one on patrol) if available
+    // Only auto-select a guard in simulator mode (admin/supervisor preview)
+    // When a real guard is logged in, initialGuardId is set and we use that
+    if (!guardId && !initialGuardId && guards.length) {
       const onPatrol = guards.find((g) => g.status === 'ON_PATROL')
       setGuardId(onPatrol?.id ?? guards[0].id)
     }
-  }, [guards, guardId])
+  }, [guards, guardId, initialGuardId])
 
   const guard = guards.find((g) => g.id === guardId) ?? null
 
@@ -113,7 +114,8 @@ export function GuardMode({ onClose, onSignOut, onSOS }: { onClose?: () => void;
           <PhoneStatusBar guard={guard} />
         </div>
 
-        {/* Guard selector */}
+        {/* Guard selector — only in simulator mode (admin/supervisor preview), hidden for real guards */}
+        {!initialGuardId && (
         <div className="glass flex items-center gap-2 border-b border-white/10 dark:border-white/5 bg-white/5 px-4 py-2">
           <span className="text-xs font-medium text-muted-foreground">Simulating as:</span>
           <Select value={guardId ?? ''} onValueChange={setGuardId}>
@@ -130,6 +132,7 @@ export function GuardMode({ onClose, onSignOut, onSOS }: { onClose?: () => void;
             </SelectContent>
           </Select>
         </div>
+        )}
 
         {/* Content */}
         <div className="relative flex-1 overflow-hidden">
@@ -205,6 +208,77 @@ function PhoneStatusBar({ guard }: { guard: Guard | null }) {
           <span className="flex items-center gap-0.5"><BatteryMedium className="h-3 w-3" />{guard.batteryLevel}%</span>
         )}
       </div>
+    </div>
+  )
+}
+
+// ─── Emergency Banner with auto-timeout ─────────────────────────────────────
+const EMERGENCY_TIMEOUT_SECONDS = 300 // 5 minutes
+
+function EmergencyBanner({ guardId, guardName }: { guardId: string; guardName: string }) {
+  const qc = useQueryClient()
+  const [secondsLeft, setSecondsLeft] = React.useState(EMERGENCY_TIMEOUT_SECONDS)
+  const [resolving, setResolving] = React.useState(false)
+
+  const resolve = async (reason: 'manual' | 'auto') => {
+    if (resolving) return
+    setResolving(true)
+    try {
+      await api.resolveEmergency(guardId)
+      toast.success(reason === 'auto' ? 'Emergency auto-cleared after 5 minutes' : 'Emergency cleared — you are marked safe')
+      qc.invalidateQueries({ queryKey: ['guards'] })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
+      qc.invalidateQueries({ queryKey: ['notifications'] })
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to clear emergency')
+      setResolving(false)
+    }
+  }
+
+  React.useEffect(() => {
+    const interval = setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval)
+          resolve('auto')
+          return 0
+        }
+        return prev - 1
+      })
+    }, 1000)
+    return () => clearInterval(interval)
+  }, [])
+
+  const mins = Math.floor(secondsLeft / 60)
+  const secs = secondsLeft % 60
+  const timeStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+  const isUrgent = secondsLeft <= 60
+
+  return (
+    <div className={cn(
+      'rounded-xl border border-rose-500/50 bg-rose-500/15 px-3 py-2.5 text-xs text-rose-600 dark:text-rose-300',
+      isUrgent ? 'animate-pulse' : ''
+    )}>
+      <div className="flex items-center gap-2">
+        <Siren className="h-4 w-4 shrink-0" />
+        <div className="flex-1">
+          <p><strong>EMERGENCY ACTIVE</strong> — Supervisor has been notified.</p>
+          <p className="mt-0.5 text-[10px] text-rose-500/80 dark:text-rose-300/80">
+            Auto-clearing in <strong className="font-mono text-rose-600 dark:text-rose-300">{timeStr}</strong>
+          </p>
+        </div>
+      </div>
+      <button
+        onClick={() => resolve('manual')}
+        disabled={resolving}
+        className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 py-1.5 text-[11px] font-bold text-rose-600 dark:text-rose-300 transition-colors hover:bg-rose-500/20 disabled:opacity-50"
+      >
+        {resolving ? (
+          <><div className="h-3 w-3 animate-spin rounded-full border-2 border-rose-300 border-t-rose-600" /> Clearing...</>
+        ) : (
+          <><ShieldCheck className="h-3.5 w-3.5" /> I'm Safe — Clear Emergency</>
+        )}
+      </button>
     </div>
   )
 }
@@ -297,10 +371,7 @@ function GuardHome({ guard, activeSession, fullSession, mySchedules, notificatio
 
       {/* Emergency banner */}
       {guard.status === 'EMERGENCY' && (
-        <div className="flex items-center gap-2 rounded-xl border border-rose-500/50 bg-rose-500/15 px-3 py-2 text-xs text-rose-600 dark:text-rose-300 animate-pulse">
-          <Siren className="h-4 w-4 shrink-0" />
-          <span><strong>EMERGENCY ACTIVE</strong> — Supervisor has been notified.</span>
-        </div>
+        <EmergencyBanner guardId={guard.id} guardName={guard.name} />
       )}
 
       {/* ─── Header ──────────────────────────────────────────── */}
@@ -504,23 +575,7 @@ function GuardHome({ guard, activeSession, fullSession, mySchedules, notificatio
 
       {/* ─── SOS / Emergency ─────────────────────────────────── */}
       {onSOS && (
-        <button
-          onClick={() => {
-            if (confirm('Send SOS emergency alert? This will notify your supervisor with your live location.')) {
-              onSOS({
-                guardId: guard.id,
-                guardName: guard.name,
-                lat: guard.currentLat ?? 3.139,
-                lng: guard.currentLng ?? 101.6869,
-                accuracy: guard.currentAccuracy ?? 6,
-                locationLabel: 'Guard Home — SOS Button',
-              })
-            }
-          }}
-          className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-rose-500/40 bg-rose-500/10 py-3 text-sm font-bold text-rose-500 transition-all hover:bg-rose-500/20 active:scale-[0.98]"
-        >
-          <Siren className="h-5 w-5" /> SOS — Emergency Assistance
-        </button>
+        <SOSButton guard={guard} onSOS={onSOS} />
       )}
     </div>
   )
