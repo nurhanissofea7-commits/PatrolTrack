@@ -108,8 +108,10 @@ export function GuardMode({ onClose, onSignOut, onSOS }: { onClose?: () => void;
         {/* Notch (desktop only) */}
         <div className="absolute left-1/2 top-0 z-30 hidden h-6 w-32 -translate-x-1/2 rounded-b-2xl bg-slate-800 sm:block" />
 
-        {/* Status bar */}
-        <PhoneStatusBar guard={guard} />
+                {/* Status bar — hidden on mobile (phone's real status bar is visible), shown on desktop preview */}
+        <div className="hidden sm:block">
+          <PhoneStatusBar guard={guard} />
+        </div>
 
         {/* Guard selector */}
         <div className="glass flex items-center gap-2 border-b border-white/10 dark:border-white/5 bg-white/5 px-4 py-2">
