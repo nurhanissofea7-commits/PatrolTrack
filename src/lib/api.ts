@@ -202,6 +202,7 @@ export const api = {
   users: () => get<{ users: UserSummary[] }>('/api/users'),
   createUser: (body: Record<string, unknown>) => post('/api/users', body),
   updateUser: (id: string, body: Record<string, unknown>) => patch(`/api/users/${id}`, body),
+  deleteUser: (id: string) => del(`/api/users/${id}`),
   resetPassword: (id: string, password: string) => post(`/api/users/${id}/reset-password`, { password }),
 
     // notices (supervisor only) — email notices to faculty/department heads

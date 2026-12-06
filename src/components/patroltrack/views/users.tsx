@@ -16,7 +16,10 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Users, UserPlus, UserCog, KeyRound, ShieldBan, ShieldCheck, Mail, Phone, Search } from 'lucide-react'
+import {
+  AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
+} from '@/components/ui/alert-dialog'
+import { Users, UserPlus, UserCog, KeyRound, ShieldBan, ShieldCheck, Mail, Phone, Search, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
@@ -37,6 +40,7 @@ export function UsersView({ currentUser }: { currentUser: SessionUser }) {
   const [createOpen, setCreateOpen] = React.useState(false)
   const [editUser, setEditUser] = React.useState<UserSummary | null>(null)
   const [resetUser, setResetUser] = React.useState<UserSummary | null>(null)
+  const [deleteUser, setDeleteUser] = React.useState<UserSummary | null>(null)
 
   // Auto-refresh: 30 second default, invalidates users list
   const autoRefresh = useAutoRefresh('users', 30000, ['users'])
@@ -62,6 +66,23 @@ export function UsersView({ currentUser }: { currentUser: SessionUser }) {
     disabled: users.filter((u) => u.status === 'DISABLED').length,
     locked: users.filter((u) => u.status === 'LOCKED').length,
   }
+
+  const qc = useQueryClient()
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => api.deleteUser(id),
+    onSuccess: (res: any) => {
+      const count = res?.deletedCount ?? 0
+      toast.success(`User permanently deleted (${count} records removed)`)
+      qc.invalidateQueries({ queryKey: ['users'] })
+      qc.invalidateQueries({ queryKey: ['guards'] })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
+      qc.invalidateQueries({ queryKey: ['patrols'] })
+      qc.invalidateQueries({ queryKey: ['schedules'] })
+      qc.invalidateQueries({ queryKey: ['incidents'] })
+      setDeleteUser(null)
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
 
   return (
     <div className="space-y-4 p-4 sm:p-6">
@@ -132,6 +153,7 @@ export function UsersView({ currentUser }: { currentUser: SessionUser }) {
                   isSelf={u.id === currentUser.id}
                   onEdit={() => setEditUser(u)}
                   onReset={() => setResetUser(u)}
+                  onDelete={() => setDeleteUser(u)}
                 />
               ))}
             </div>
@@ -142,12 +164,48 @@ export function UsersView({ currentUser }: { currentUser: SessionUser }) {
       <CreateUserDialog open={createOpen} onOpenChange={setCreateOpen} supervisors={users.filter((u) => u.role === 'SUPERVISOR' && u.supervisor).map((u) => ({ id: u.supervisor!.id, name: u.name }))} />
       {editUser && <EditUserDialog user={editUser} open onClose={() => setEditUser(null)} supervisors={users.filter((u) => u.role === 'SUPERVISOR' && u.supervisor).map((u) => ({ id: u.supervisor!.id, name: u.name }))} />}
       {resetUser && <ResetPasswordDialog user={resetUser} open onClose={() => setResetUser(null)} />}
+
+      {/* Delete confirmation */}
+      {deleteUser && (
+        <AlertDialog open onOpenChange={(o) => !o && setDeleteUser(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle className="flex items-center gap-2">
+                <Trash2 className="h-5 w-5 text-rose-500" />
+                Permanently delete this user?
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                You are about to <strong className="text-rose-600 dark:text-rose-400">permanently delete</strong> <strong>{deleteUser.name}</strong> ({deleteUser.email}) and <strong>ALL related records</strong>, including:
+                <ul className="mt-2 ml-4 list-disc space-y-0.5 text-xs">
+                  <li>Patrol sessions &amp; checkpoint verifications</li>
+                  <li>Patrol schedules assigned to this guard</li>
+                  <li>Incidents reported by this guard</li>
+                  <li>Emergency SOS alerts</li>
+                  <li>Notifications &amp; announcements</li>
+                  <li>Audit log entries</li>
+                </ul>
+                <span className="mt-2 block text-xs font-medium text-rose-600 dark:text-rose-400">This action cannot be undone.</span>
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => deleteMutation.mutate(deleteUser.id)}
+                disabled={deleteMutation.isPending}
+                className="bg-rose-600 hover:bg-rose-700"
+              >
+                {deleteMutation.isPending ? 'Deleting...' : 'Delete Permanently'}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </div>
   )
 }
 
-function UserRow({ user, isSelf, onEdit, onReset }: {
-  user: UserSummary; isSelf: boolean; onEdit: () => void; onReset: () => void
+function UserRow({ user, isSelf, onEdit, onReset, onDelete }: {
+  user: UserSummary; isSelf: boolean; onEdit: () => void; onReset: () => void; onDelete: () => void
 }) {
   const qc = useQueryClient()
   const [busy, setBusy] = React.useState(false)
@@ -192,6 +250,9 @@ function UserRow({ user, isSelf, onEdit, onReset }: {
         </Button>
         <Button variant="ghost" size="sm" onClick={onEdit} title="Edit">
           <UserCog className="h-4 w-4 text-muted-foreground" />
+        </Button>
+        <Button variant="ghost" size="sm" onClick={onDelete} disabled={isSelf} title={isSelf ? 'Cannot delete yourself' : 'Delete permanently'}>
+          <Trash2 className="h-4 w-4 text-rose-500" />
         </Button>
       </div>
     </div>
