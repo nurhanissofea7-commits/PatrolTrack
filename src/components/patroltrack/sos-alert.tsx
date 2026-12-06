@@ -2,8 +2,17 @@
 import * as React from 'react'
 
 // Generates a loud alarm sound using the Web Audio API
+// Loops continuously until stopAlarm() is called (when supervisor acknowledges)
 function useAlarmSound() {
   const audioCtxRef = React.useRef<AudioContext | null>(null)
+  const intervalRef = React.useRef<ReturnType<typeof setInterval> | null>(null)
+
+  const stopAlarm = React.useCallback(() => {
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current)
+      intervalRef.current = null
+    }
+  }, [])
 
   const playAlarm = React.useCallback(() => {
     try {
@@ -11,6 +20,12 @@ function useAlarmSound() {
         audioCtxRef.current = new (window.AudioContext || (window as any).webkitAudioContext)()
       }
       const ctx = audioCtxRef.current
+
+      // Stop any existing alarm loop
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current)
+      }
+
       const playBeep = (time: number, freq: number) => {
         const osc = ctx.createOscillator()
         const gain = ctx.createGain()
@@ -24,21 +39,32 @@ function useAlarmSound() {
         osc.stop(time + 0.4)
       }
 
-      // Play a siren pattern: high-low-high-low
-      for (let i = 0; i < 8; i++) {
-        playBeep(ctx.currentTime + i * 0.5, 800) // High pitch
-        playBeep(ctx.currentTime + i * 0.5 + 0.25, 500) // Low pitch
+      // Play one siren cycle (high-low-high-low, ~2 seconds)
+      const playSirenCycle = () => {
+        for (let i = 0; i < 4; i++) {
+          playBeep(ctx.currentTime + i * 0.5, 800) // High pitch
+          playBeep(ctx.currentTime + i * 0.5 + 0.25, 500) // Low pitch
+        }
       }
+
+      // Play immediately, then loop every 2 seconds until stopped
+      playSirenCycle()
+      intervalRef.current = setInterval(playSirenCycle, 2000)
     } catch (e) {
       console.error('Audio playback failed', e)
     }
   }, [])
 
-  return playAlarm
+  // Cleanup on unmount
+  React.useEffect(() => {
+    return () => stopAlarm()
+  }, [stopAlarm])
+
+  return { playAlarm, stopAlarm }
 }
 
 export function SOSAlert({ alert, onDismiss }: { alert: any | null; onDismiss: () => void }) {
-  const playAlarm = useAlarmSound()
+  const { playAlarm, stopAlarm } = useAlarmSound()
   const [visible, setVisible] = React.useState(false)
 
   React.useEffect(() => {
@@ -47,8 +73,20 @@ export function SOSAlert({ alert, onDismiss }: { alert: any | null; onDismiss: (
       playAlarm()
     } else {
       setVisible(false)
+      stopAlarm()
     }
-  }, [alert, playAlarm])
+  }, [alert, playAlarm, stopAlarm])
+
+  // Stop alarm when component unmounts
+  React.useEffect(() => {
+    return () => stopAlarm()
+  }, [stopAlarm])
+
+  const handleDismiss = () => {
+    stopAlarm()
+    setVisible(false)
+    onDismiss()
+  }
 
   if (!visible || !alert) return null
 
@@ -93,7 +131,7 @@ export function SOSAlert({ alert, onDismiss }: { alert: any | null; onDismiss: (
         </div>
 
         <button
-          onClick={onDismiss}
+          onClick={handleDismiss}
           className="w-full rounded-xl bg-rose-600 py-3 text-base font-bold text-white shadow-lg shadow-rose-500/30 transition-all hover:bg-rose-700 hover:shadow-rose-500/50 active:scale-[0.98]"
         >
           Acknowledge & Close

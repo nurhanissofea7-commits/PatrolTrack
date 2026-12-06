@@ -36,6 +36,33 @@ import type { Guard, Checkpoint, PatrolSession, IncidentType, AppNotification } 
 
 type Tab = 'home' | 'patrol' | 'history' | 'notifications' | 'profile'
 
+// UiTM Arau reference locations — used to label SOS alerts with the nearest building
+const UITM_ARAU_LOCATIONS = [
+  { name: 'STAR Complex', lat: 6.452373, lng: 100.279730 },
+  { name: 'Sport Complex', lat: 6.452129, lng: 100.275342 },
+  { name: 'Library', lat: 6.450149, lng: 100.277632 },
+  { name: 'Main Hall', lat: 6.449253, lng: 100.277265 },
+  { name: 'Student Lounge', lat: 6.449103, lng: 100.280346 },
+  { name: 'Main Gate', lat: 6.445044, lng: 100.274549 },
+  { name: 'Girls College', lat: 6.449386, lng: 100.283980 },
+  { name: 'Boys College', lat: 6.449080, lng: 100.281709 },
+]
+
+// Returns the nearest UiTM Arau building name + distance for the given coordinates
+// Uses calcDistance (Haversine) which is defined later in this file
+function getNearestLocation(lat: number, lng: number): { name: string; distance: number } {
+  let nearest = UITM_ARAU_LOCATIONS[0]
+  let minDist = calcDistance(lat, lng, nearest.lat, nearest.lng)
+  for (const loc of UITM_ARAU_LOCATIONS) {
+    const d = calcDistance(lat, lng, loc.lat, loc.lng)
+    if (d < minDist) {
+      minDist = d
+      nearest = loc
+    }
+  }
+  return { name: nearest.name, distance: Math.round(minDist) }
+}
+
 const SAFETY_CHECKLIST = [
   { q: 'Is the area clear of obstructions?', critical: true, issueOn: 'NO' as const, category: 'Obstruction' },
   { q: 'Is the emergency exit accessible?', critical: true, issueOn: 'NO' as const, category: 'Emergency Exit' },
@@ -1039,20 +1066,26 @@ function SOSButton({ guard, onSOS }: { guard: Guard; onSOS?: (data: { guardId: s
   const activate = useMutation({
     mutationFn: async () => {
       const pos = await getPosition()
-      return api.activateSOS({ ...pos, guardId: guard.id, locationLabel: 'Building A — Parking Area', message: `SOS activated by ${guard.name}` })
+      // Determine the nearest UiTM Arau building from the guard's actual GPS coordinates
+      const nearest = getNearestLocation(pos.lat, pos.lng)
+      const locationLabel = `${nearest.name} (~${nearest.distance}m)`
+      return api.activateSOS({ ...pos, guardId: guard.id, locationLabel, message: `SOS activated by ${guard.name}` })
     },
     onSuccess: (data: any) => {
       toast.error('🚨 EMERGENCY SOS ACTIVATED — Supervisor notified')
       setConfirmOpen(false)
       // Trigger real-time SOS alert via Socket.IO
       if (onSOS) {
+        const alertLat = data?.alert?.lat ?? guard.currentLat ?? 6.449386
+        const alertLng = data?.alert?.lng ?? guard.currentLng ?? 100.283980
+        const nearest = getNearestLocation(alertLat, alertLng)
         onSOS({
           guardId: guard.id,
           guardName: guard.name,
-          lat: data?.alert?.lat ?? 3.139,
-          lng: data?.alert?.lng ?? 101.6869,
-          accuracy: data?.alert?.accuracy ?? 6,
-          locationLabel: 'Building A — Parking Area',
+          lat: alertLat,
+          lng: alertLng,
+          accuracy: data?.alert?.accuracy ?? guard.currentAccuracy ?? 6,
+          locationLabel: `${nearest.name} (~${nearest.distance}m)`,
           message: `SOS activated by ${guard.name}`,
         })
       }
