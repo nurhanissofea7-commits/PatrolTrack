@@ -1058,6 +1058,7 @@ function CheckpointDetailSheet({ checkpoint, open, onOpenChange }: {
 
 // ─── SOS Button ─────────────────────────────────────────────────────────────
 function SOSButton({ guard, onSOS }: { guard: Guard; onSOS?: (data: { guardId: string; guardName: string; lat: number; lng: number; accuracy: number; locationLabel?: string; message?: string }) => void }) {
+  const qc = useQueryClient()
   const [confirmOpen, setConfirmOpen] = React.useState(false)
   const [holding, setHolding] = React.useState(false)
   const [holdProgress, setHoldProgress] = React.useState(0)
@@ -1074,6 +1075,9 @@ function SOSButton({ guard, onSOS }: { guard: Guard; onSOS?: (data: { guardId: s
     onSuccess: (data: any) => {
       toast.error('🚨 EMERGENCY SOS ACTIVATED — Supervisor notified')
       setConfirmOpen(false)
+      // Immediately refresh guard data so the EMERGENCY status + banner shows instantly
+      qc.invalidateQueries({ queryKey: ['guards'] })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
       // Trigger real-time SOS alert via Socket.IO
       if (onSOS) {
         const alertLat = data?.alert?.lat ?? guard.currentLat ?? 6.449386

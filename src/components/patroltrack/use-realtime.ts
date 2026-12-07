@@ -63,12 +63,43 @@ export function useRealtime(): RealtimeState {
     }
   }, [])
 
-    // ── API polling fallback for SOS alerts ──
+  // ── API polling fallback for SOS alerts ──
   // On Vercel/production, the Socket.IO service (port 3003) may not be available.
   // This polls the emergency API every 5 seconds and shows the popup if there's
   // an active emergency that hasn't been seen yet. Works alongside Socket.IO —
   // whichever delivers the alert first shows the popup.
-  const seenAlertIds = useRef<Set<string>>(new Set())
+  // Acknowledged alert IDs are stored in localStorage so the popup doesn't
+  // reappear on page refresh for an already-acknowledged emergency.
+  const SEEN_ALERTS_KEY = 'patroltrack_acknowledged_sos_alerts'
+  const getSeenAlertIds = useCallback((): Set<string> => {
+    try {
+      const stored = typeof window !== 'undefined' ? localStorage.getItem(SEEN_ALERTS_KEY) : null
+      return new Set(stored ? JSON.parse(stored) : [])
+    } catch {
+      return new Set()
+    }
+  }, [])
+
+  const saveSeenAlertId = useCallback((id: string) => {
+    try {
+      const seen = getSeenAlertIds()
+      seen.add(id)
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(SEEN_ALERTS_KEY, JSON.stringify([...seen]))
+      }
+    } catch {}
+  }, [getSeenAlertIds])
+
+  const removeSeenAlertId = useCallback((id: string) => {
+    try {
+      const seen = getSeenAlertIds()
+      seen.delete(id)
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(SEEN_ALERTS_KEY, JSON.stringify([...seen]))
+      }
+    } catch {}
+  }, [getSeenAlertIds])
+
   const { data: emergencyData } = useQuery({
     queryKey: ['emergency-active'],
     queryFn: api.emergency,
@@ -77,10 +108,11 @@ export function useRealtime(): RealtimeState {
 
   useEffect(() => {
     if (!emergencyData?.alerts) return
+    const seenAlertIds = getSeenAlertIds()
     // Find the most recent active emergency
     const activeAlert = emergencyData.alerts.find((a) => a.status === 'ACTIVE')
-    if (activeAlert && !seenAlertIds.current.has(activeAlert.id)) {
-      seenAlertIds.current.add(activeAlert.id)
+    if (activeAlert && !seenAlertIds.has(activeAlert.id)) {
+      saveSeenAlertId(activeAlert.id)
       // Only set if not already showing (don't override Socket.IO)
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setSosAlert((prev) => prev ?? {
@@ -99,23 +131,20 @@ export function useRealtime(): RealtimeState {
     // Auto-clear popup when no more active emergencies (resolved via API or supervisor dashboard)
     if (!activeAlert) {
       setSosAlert((prev) => {
-        // Only clear if the current alert is from API polling (has a DB id format)
-        // Don't clear Socket.IO alerts that haven't been resolved yet
         if (prev && prev.id && !String(prev.id).startsWith('sos-')) {
-          // Check if this alert is still active in the API data
           const stillActive = emergencyData.alerts.find((a) => a.id === prev.id && a.status === 'ACTIVE')
           if (!stillActive) return null
         }
         return prev
       })
     }
-    // Clear seen alerts that are no longer active
+    // Clear seen alerts that are no longer active (so a new SOS from the same guard shows the popup)
     for (const a of emergencyData.alerts) {
       if (a.status !== 'ACTIVE') {
-        seenAlertIds.current.delete(a.id)
+        removeSeenAlertId(a.id)
       }
     }
-  }, [emergencyData])
+  }, [emergencyData, getSeenAlertIds, saveSeenAlertId, removeSeenAlertId])
 
   const pushPosition = useCallback((pos: Partial<LiveGuard> & { guardId: string }) => {
     socketRef.current?.emit('guard:position', pos)
