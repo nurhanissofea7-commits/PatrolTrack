@@ -213,13 +213,72 @@
   }
 }
 
-/* ─── Print Styles — hide the app UI, keep content ─── */
+/* ─── Print Styles — Dedicated Patrol Report Layout ───
+   When printing, hide the entire app (dashboard, modal, sidebar) and show
+   ONLY the .patrol-report-print-root element with a clean white A4 layout. */
 @media print {
-  aside, header, .fixed.inset-0 {
+  /* Hide everything on the page */
+  body * {
+    visibility: hidden !important;
+  }
+
+  /* Show only the print layout and its children */
+  .patrol-report-print-root,
+  .patrol-report-print-root * {
+    visibility: visible !important;
+  }
+
+  /* Position the print layout at the top-left of the page, full width */
+  .patrol-report-print-root {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    display: block !important;
+    background: #ffffff !important;
+    color: #1e293b !important;
+  }
+
+  /* Force transparent backgrounds within the print layout */
+  .patrol-report-print-root * {
+    background: transparent !important;
+    color: inherit !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+
+  /* Re-apply text colors for table cells */
+  .patrol-report-print-root th,
+  .patrol-report-print-root td {
+    color: #1e293b !important;
+  }
+
+  /* A4 portrait with 1.5cm margins */
+  @page {
+    size: A4 portrait;
+    margin: 1.5cm;
+  }
+
+  /* Prevent page breaks inside table rows */
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Hide app shell elements */
+  aside,
+  header,
+  .fixed.inset-0,
+  [data-radix-overlay],
+  [role="dialog"] {
     display: none !important;
   }
-  @page {
-    margin: 1.5cm;
-    size: A4 portrait;
+
+  /* Remove all scrollbars in print */
+  * {
+    overflow: visible !important;
+    max-height: none !important;
   }
 }

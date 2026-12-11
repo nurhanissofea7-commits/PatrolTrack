@@ -36,6 +36,7 @@ const UITM_ARAU_LOCATIONS = [
   { name: 'Main Gate', lat: 6.445044, lng: 100.274549 },
   { name: 'Girls College', lat: 6.449386, lng: 100.283980 },
   { name: 'Boys College', lat: 6.449080, lng: 100.281709 },
+  { name: 'Rumah', lat: 4.823931442206705, lng: 100.7286876373423 },
 ]
 
 export function CheckpointsView({ currentUser }: { currentUser: SessionUser }) {
