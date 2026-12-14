@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { db } from '@/lib/firebase'
 import { getCurrentUser } from '@/lib/auth'
 
 // ─── DELETE /api/notice-recipients/[id] — remove a recipient ─────────────────
@@ -12,12 +12,12 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
   const { id } = await params
 
-  const existing = await db.noticeRecipient.findUnique({ where: { id } })
+  const existing = await db.noticeRecipient.findById(id)
   if (!existing) {
     return NextResponse.json({ error: 'Recipient not found' }, { status: 404 })
   }
 
-  await db.noticeRecipient.delete({ where: { id } })
+  await db.noticeRecipient.delete(id)
 
   return NextResponse.json({ success: true })
 }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { db } from '@/lib/firebase'
 import { getCurrentUser } from '@/lib/auth'
 import { sendNoticeEmail, saveDocument, validateDocument, deleteDocument } from '@/lib/email'
 
@@ -11,10 +11,10 @@ export async function GET() {
     return NextResponse.json({ error: 'Forbidden — supervisor access only' }, { status: 403 })
   }
 
-  const notices = await db.notice.findMany({
-    orderBy: { createdAt: 'desc' },
-    take: 50,
-  })
+  const allNotices = await db.notice.findAll()
+  const notices = allNotices
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 50)
 
   return NextResponse.json({ notices })
 }
@@ -27,7 +27,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Forbidden — supervisor access only' }, { status: 403 })
   }
 
-  // Check SMTP config early so we can give a clear error
   if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
     return NextResponse.json({
       error: 'Email sending is not configured. Set SMTP_USER and SMTP_PASS in the .env file. For Gmail, use an App Password — see https://myaccount.google.com/apppasswords',
@@ -40,34 +39,24 @@ export async function POST(req: NextRequest) {
   const file = formData.get('document') as File | null
   const recipientIds = formData.getAll('recipientIds[]').filter(Boolean) as string[]
 
-  // ─── Validation ────────────────────────────────────────────────────────────
-  if (!title) {
-    return NextResponse.json({ error: 'Title is required' }, { status: 400 })
-  }
-  if (!description) {
-    return NextResponse.json({ error: 'Description is required' }, { status: 400 })
-  }
+  if (!title) return NextResponse.json({ error: 'Title is required' }, { status: 400 })
+  if (!description) return NextResponse.json({ error: 'Description is required' }, { status: 400 })
   if (!file || file.size === 0) {
     return NextResponse.json({ error: 'A document attachment is required (PDF, DOC, or DOCX)' }, { status: 400 })
   }
 
   const fileCheck = validateDocument(file.name, file.size)
-  if (!fileCheck.valid) {
-    return NextResponse.json({ error: fileCheck.error }, { status: 400 })
-  }
+  if (!fileCheck.valid) return NextResponse.json({ error: fileCheck.error }, { status: 400 })
 
-  // ─── Resolve recipients ────────────────────────────────────────────────────
+  // Resolve recipients
   let recipients: { id: string; name: string; email: string }[] = []
-
+  const allRecipients = await db.noticeRecipient.findAll()
   if (recipientIds.length > 0) {
-    recipients = await db.noticeRecipient.findMany({
-      where: { id: { in: recipientIds } },
-      select: { id: true, name: true, email: true },
-    })
+    recipients = allRecipients
+      .filter((r: any) => recipientIds.includes(r.id))
+      .map((r: any) => ({ id: r.id, name: r.name, email: r.email }))
   } else {
-    recipients = await db.noticeRecipient.findMany({
-      select: { id: true, name: true, email: true },
-    })
+    recipients = allRecipients.map((r: any) => ({ id: r.id, name: r.name, email: r.email }))
   }
 
   if (recipients.length === 0) {
@@ -76,7 +65,7 @@ export async function POST(req: NextRequest) {
     }, { status: 400 })
   }
 
-  // ─── Save the uploaded document ─────────────────────────────────────────────
+  // Save the uploaded document
   let saved: { url: string; path: string; name: string }
   try {
     saved = await saveDocument(file)
@@ -84,7 +73,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `Failed to save document: ${err.message}` }, { status: 500 })
   }
 
-  // ─── Send emails ─────────────────────────────────────────────────────────────
+  // Send emails
   const emails = recipients.map((r) => r.email)
   const result = await sendNoticeEmail({
     to: emails,
@@ -96,15 +85,10 @@ export async function POST(req: NextRequest) {
     documentName: saved.name,
   })
 
-  // ─── Determine status ────────────────────────────────────────────────────────
   let status: string
-  if (result.accepted.length === emails.length) {
-    status = 'SENT'
-  } else if (result.accepted.length > 0) {
-    status = 'PARTIAL'
-  } else {
-    status = 'FAILED'
-  }
+  if (result.accepted.length === emails.length) status = 'SENT'
+  else if (result.accepted.length > 0) status = 'PARTIAL'
+  else status = 'FAILED'
 
   const errorMessage = result.errors.length > 0
     ? result.errors.slice(0, 5).join('; ')
@@ -118,17 +102,15 @@ export async function POST(req: NextRequest) {
   }
 
   const notice = await db.notice.create({
-    data: {
-      title,
-      description,
-      documentUrl: saved.url,
-      documentName: saved.name,
-      sentById: user.id,
-      sentByName: user.name,
-      recipientCount: result.accepted.length,
-      status,
-      errorMessage,
-    },
+    title,
+    description,
+    documentUrl: saved.url,
+    documentName: saved.name,
+    sentById: user.id,
+    sentByName: user.name,
+    recipientCount: result.accepted.length,
+    status,
+    errorMessage,
   })
 
   return NextResponse.json({

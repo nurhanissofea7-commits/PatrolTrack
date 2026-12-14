@@ -250,6 +250,8 @@ export const db = {
   auditLog: new Model<any>('auditLogs'),
   systemSetting: new Model<any>('systemSettings'),
   checkpointToken: new Model<any>('checkpointTokens'),
+  notice: new Model<any>('notices'),
+  noticeRecipient: new Model<any>('noticeRecipients'),
 
   _firestore: firestore,
   _generateId: generateId,

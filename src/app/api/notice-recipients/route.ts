@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { db } from '@/lib/firebase'
 import { getCurrentUser } from '@/lib/auth'
 
 // ─── GET /api/notice-recipients — list all recipients ────────────────────────
@@ -10,8 +10,10 @@ export async function GET() {
     return NextResponse.json({ error: 'Forbidden — supervisor access only' }, { status: 403 })
   }
 
-  const recipients = await db.noticeRecipient.findMany({
-    orderBy: [{ role: 'asc' }, { name: 'asc' }],
+  const allRecipients = await db.noticeRecipient.findAll()
+  const recipients = allRecipients.sort((a: any, b: any) => {
+    if (a.role !== b.role) return a.role.localeCompare(b.role)
+    return a.name.localeCompare(b.name)
   })
 
   return NextResponse.json({ recipients })
@@ -31,10 +33,7 @@ export async function POST(req: NextRequest) {
   const role = String(body.role || '').toUpperCase()
   const department = body.department ? String(body.department).trim() : null
 
-  // ─── Validation ────────────────────────────────────────────────────────────
-  if (!name) {
-    return NextResponse.json({ error: 'Name is required' }, { status: 400 })
-  }
+  if (!name) return NextResponse.json({ error: 'Name is required' }, { status: 400 })
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: 'A valid email address is required' }, { status: 400 })
   }
@@ -42,14 +41,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Role must be FACULTY_HEAD or DEPARTMENT_HEAD' }, { status: 400 })
   }
 
-  // ─── Check for duplicate email ──────────────────────────────────────────────
-  const existing = await db.noticeRecipient.findUnique({ where: { email } })
+  const existing = await db.noticeRecipient.findOne('email', email)
   if (existing) {
     return NextResponse.json({ error: `A recipient with email "${email}" already exists` }, { status: 400 })
   }
 
   const recipient = await db.noticeRecipient.create({
-    data: { name, email, role, department },
+    name,
+    email,
+    role,
+    department,
   })
 
   return NextResponse.json({ recipient })

@@ -146,10 +146,15 @@ function escapeHtml(str: string): string {
 }
 
 // ─── File upload helpers ─────────────────────────────────────────────────────
+// Uses /tmp directory (writable on Vercel serverless) instead of public/ (read-only on Vercel).
+// For small files (<900KB), also returns a base64 data URL so the document can be
+// viewed later from the notice history. Large files are emailed but not persisted
+// for online viewing (Firestore has a 1MB document limit).
 
 const ALLOWED_EXTENSIONS = ['.pdf', '.doc', '.docx']
 const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10 MB
-const UPLOAD_DIR = path.join(process.cwd(), 'public', 'uploads', 'notices')
+const MAX_BASE64_SIZE = 900 * 1024 // 900KB — base64 of this is ~1.2MB, within Firestore's 1MB doc limit
+const UPLOAD_DIR = path.join('/tmp', 'uploads', 'notices')
 
 export function validateDocument(filename: string, size: number): { valid: boolean; error?: string } {
   const ext = path.extname(filename).toLowerCase()
@@ -169,12 +174,27 @@ export async function saveDocument(file: File): Promise<{ url: string; path: str
   const filename = `notice_${timestamp}_${random}${ext}`
   const filePath = path.join(UPLOAD_DIR, filename)
 
+  // Ensure /tmp upload directory exists (writable on Vercel)
   await fs.mkdir(UPLOAD_DIR, { recursive: true })
+
+  // Write the file to /tmp for email attachment
   const buffer = Buffer.from(await file.arrayBuffer())
   await fs.writeFile(filePath, buffer)
 
+  // For small files, create a base64 data URL so the document can be viewed later
+  // from the notice history. Large files are emailed but not persisted for viewing.
+  let url: string
+  if (buffer.length <= MAX_BASE64_SIZE) {
+    const base64 = buffer.toString('base64')
+    const mimeType = ext === '.pdf' ? 'application/pdf' : 'application/octet-stream'
+    url = `data:${mimeType};base64,${base64}`
+  } else {
+    // File too large for Firestore — just reference the filename
+    url = `/uploads/notices/${filename}`
+  }
+
   return {
-    url: `/uploads/notices/${filename}`,
+    url,
     path: filePath,
     name: file.name,
   }
@@ -184,6 +204,6 @@ export async function deleteDocument(filePath: string): Promise<void> {
   try {
     await fs.unlink(filePath)
   } catch {
-    // Ignore errors (file may not exist)
+    // Ignore errors (file may not exist or already cleaned up)
   }
 }
