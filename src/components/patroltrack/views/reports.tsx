@@ -98,7 +98,7 @@ function ReportCard({ session, onClick }: { session: PatrolSession; onClick: () 
             {session.status.replace(/_/g, ' ')}
           </Badge>
         </div>
-        <p className="text-xs text-muted-foreground">{session.guardName} · {format(session.startedAt, 'dd MMM yyyy, HH:mm')}{session.durationMin && ` · ${session.durationMin} min`}</p>
+        <p className="text-xs text-muted-foreground">{session.guardName} · {format(session.startedAt, 'dd MMM yyyy, HH:mm')}{session.durationMin && ` · ${formatDuration(session.durationMin)}`}</p>
         {session.report && <p className="mt-1 line-clamp-1 text-[11px] text-muted-foreground/70">{session.report}</p>}
       </div>
       <div className="hidden items-center gap-3 text-xs sm:flex">
@@ -158,7 +158,7 @@ function ReportDialog({ sessionId, onClose }: { sessionId: string; onClose: () =
                       <Field label="Guard" value={session.guardName} />
                       <Field label="Route" value={session.routeName} />
                       <Field label="Date" value={format(session.startedAt, 'dd MMM yyyy')} />
-                      <Field label="Duration" value={session.durationMin ? `${session.durationMin} min` : '—'} />
+                      <Field label="Duration" value={session.durationMin ? formatDuration(session.durationMin) : '—'} />
                       <Field label="Started" value={format(session.startedAt, 'HH:mm:ss')} />
                       <Field label="Ended" value={session.endedAt ? format(session.endedAt, 'HH:mm:ss') : '—'} />
                       <Field label="Checkpoints" value={`${Math.min(session.completedCount, session.totalCheckpoints)}/${session.totalCheckpoints}`} />
@@ -259,8 +259,8 @@ function PrintPatrolReport({ session }: { session: any }) {
   const reportRef = `PTR-${session.id.slice(-8).toUpperCase()}`
   const generatedAt = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur' })
 
-  const duration = session.durationMin ? `${session.durationMin} min` :
-    session.endedAt ? `${Math.round((new Date(session.endedAt).getTime() - new Date(session.startedAt).getTime()) / 60000)} min` : 'In Progress'
+  const duration = session.durationMin ? formatDuration(session.durationMin) :
+    session.endedAt ? formatDuration(Math.round((new Date(session.endedAt).getTime() - new Date(session.startedAt).getTime()) / 60000)) : 'In Progress'
 
   const hasIncidents = session.incidents && session.incidents.length > 0
 
@@ -468,6 +468,14 @@ function PrintPatrolReport({ session }: { session: any }) {
       </div>
     </div>
   )
+}
+
+// Format minutes into human-readable duration (e.g. "6 hr 47 min", "45 min", "2 hr")
+function formatDuration(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  const mins = minutes % 60
+  return mins > 0 ? `${hours} hr ${mins} min` : `${hours} hr`
 }
 
 function Field({ label, value }: { label: string; value: string }) {
