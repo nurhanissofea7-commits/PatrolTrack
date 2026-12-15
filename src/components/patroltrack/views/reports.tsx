@@ -15,6 +15,9 @@ import { FileText, CheckCircle2, AlertTriangle, XCircle, Clock, Printer, Downloa
 import { safeFormat as format } from '@/lib/dates'
 import { useAutoRefresh, RefreshControl } from '@/lib/use-auto-refresh'
 import type { PatrolSession } from '@/lib/types'
+import jsPDF from 'jspdf'
+import html2canvas from 'html2canvas-pro'
+import { toast } from 'sonner'
 
 const STATUS_TABS = ['ALL', 'COMPLETED', 'COMPLETED_WITH_ISSUES', 'INCOMPLETE'] as const
 
@@ -114,12 +117,100 @@ function ReportDialog({ sessionId, onClose }: { sessionId: string; onClose: () =
   const { data, isLoading } = useQuery({ queryKey: ['patrol', sessionId], queryFn: () => api.patrol(sessionId) })
   const session = data?.session
 
+  const [pdfLoading, setPdfLoading] = React.useState(false)
+
   const handlePrint = () => {
     setTimeout(() => window.print(), 100)
   }
 
-  const handleDownloadPDF = () => {
-    setTimeout(() => window.print(), 100)
+  const handleDownloadPDF = async () => {
+    if (!session || pdfLoading) return
+    setPdfLoading(true)
+
+    try {
+      // Find the print layout element (hidden on screen, need to temporarily show it for capture)
+      const printEl = document.querySelector('.patrol-report-print-root') as HTMLElement
+      if (!printEl) {
+        toast.error('Report layout not found')
+        setPdfLoading(false)
+        return
+      }
+
+      // Temporarily make the element visible for html2canvas to capture it
+      // Position it off-screen so the user doesn't see it
+      const originalDisplay = printEl.style.display
+      printEl.style.position = 'absolute'
+      printEl.style.left = '-9999px'
+      printEl.style.top = '0'
+      printEl.style.display = 'block'
+      printEl.style.width = '794px' // A4 width at 96 DPI (~210mm)
+
+      await new Promise((r) => setTimeout(r, 200))
+
+      // Capture the print layout as a canvas image
+      const canvas = await html2canvas(printEl, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+        windowWidth: printEl.scrollWidth,
+        windowHeight: printEl.scrollHeight,
+      })
+
+      // Restore original styles
+      printEl.style.display = originalDisplay
+      printEl.style.position = ''
+      printEl.style.left = ''
+      printEl.style.top = ''
+      printEl.style.width = ''
+
+      // Create A4 PDF from the canvas
+      const pdf = new jsPDF('p', 'mm', 'a4')
+      const pdfWidth = 210
+      const pdfHeight = 297
+      const margin = 10
+      const contentWidth = pdfWidth - margin * 2
+      const contentHeight = (canvas.height * contentWidth) / canvas.width
+
+      if (contentHeight <= pdfHeight - margin * 2) {
+        // Single page
+        const imgData = canvas.toDataURL('image/png')
+        pdf.addImage(imgData, 'PNG', margin, margin, contentWidth, contentHeight)
+      } else {
+        // Multiple pages — slice the canvas
+        const pageContentHeight = pdfHeight - margin * 2
+        const canvasPageHeight = (canvas.width * pageContentHeight) / contentWidth
+        let heightLeft = contentHeight
+        let page = 0
+
+        while (heightLeft > 0) {
+          const pageCanvas = document.createElement('canvas')
+          pageCanvas.width = canvas.width
+          pageCanvas.height = Math.min(canvasPageHeight, canvas.height - page * canvasPageHeight)
+          const ctx = pageCanvas.getContext('2d')
+          if (!ctx) break
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height)
+          ctx.drawImage(canvas, 0, page * canvasPageHeight, canvas.width, pageCanvas.height, 0, 0, canvas.width, pageCanvas.height)
+
+          const imgData = pageCanvas.toDataURL('image/png')
+          if (page > 0) pdf.addPage()
+          pdf.addImage(imgData, 'PNG', margin, margin, contentWidth, (pageCanvas.height * contentWidth) / canvas.width)
+
+          heightLeft -= pageContentHeight
+          page++
+        }
+      }
+
+      // Generate meaningful filename and download
+      const guardName = session.guardName?.replace(/[^a-zA-Z0-9]/g, '_') ?? 'Unknown'
+      const dateStr = format(session.startedAt, 'yyyy-MM-dd')
+      pdf.save(`PatrolTrack_Report_${guardName}_${dateStr}.pdf`)
+    } catch (err: any) {
+      console.error('[PDF download error]', err)
+      toast.error(`Failed to generate PDF: ${err?.message ?? 'Unknown error'}`)
+    } finally {
+      setPdfLoading(false)
+    }
   }
 
   return (
@@ -136,8 +227,12 @@ function ReportDialog({ sessionId, onClose }: { sessionId: string; onClose: () =
               <Button variant="outline" size="sm" onClick={handlePrint} disabled={!session}>
                 <Printer className="mr-1.5 h-3.5 w-3.5" />Print
               </Button>
-              <Button variant="outline" size="sm" onClick={handleDownloadPDF} disabled={!session}>
-                <Download className="mr-1.5 h-3.5 w-3.5" />PDF
+              <Button variant="outline" size="sm" onClick={handleDownloadPDF} disabled={!session || pdfLoading}>
+                {pdfLoading ? (
+                  <><div className="mr-1.5 h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-violet-500" />Generating...</>
+                ) : (
+                  <><Download className="mr-1.5 h-3.5 w-3.5" />PDF</>
+                )}
               </Button>
               <Button variant="ghost" size="sm" onClick={onClose} className="px-2">
                 <span className="text-lg leading-none">&times;</span>
