@@ -282,3 +282,22 @@
     max-height: none !important;
   }
 }
+
+/* ─── Login page internal scroll layer — dark custom scrollbar (no white gutter) ─── */
+.login-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 92, 246, 0.4) transparent;
+}
+.login-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+.login-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.login-scroll::-webkit-scrollbar-thumb {
+  background: rgba(139, 92, 246, 0.4);
+  border-radius: 9999px;
+}
+.login-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(139, 92, 246, 0.6);
+}

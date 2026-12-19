@@ -256,7 +256,7 @@ export interface UserSummary {
   failedLogins: number
   lastLoginAt: string | null
   createdAt: string
-  guard: { id: string; employeeId: string; rank: string; shift: string; supervisor: { id: string; name: string } | null } | null
+  guard: { id: string; employeeId: string; rank: string; shift: string; supervisor: { id: string; name: string } | null; licenseNumber: string | null } | null
   supervisor: { id: string; department: string } | null
 }
 

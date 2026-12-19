@@ -235,8 +235,8 @@ function UserRow({ user, isSelf, onEdit, onReset, onDelete }: {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
           <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{user.email}</span>
           {user.phone && <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{user.phone}</span>}
-          {user.guard && <span>{user.guard.employeeId} · {user.guard.rank}</span>}
-          {user.guard?.supervisor && <span>Sup: {user.guard.supervisor.name}</span>}
+          {user.guard && <span>{user.guard.employeeId}</span>}
+          {user.guard?.licenseNumber && <span>{user.guard.licenseNumber}</span>}
         </div>
       </div>
       <Badge className={cn('shrink-0', ROLE_COLORS[user.role])}>{user.role}</Badge>
@@ -319,16 +319,22 @@ function CreateUserDialog({ open, onOpenChange, supervisors }: {
               <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+60..." />
             </div>
           </div>
-          <div className="space-y-1.5">
-            <Label>Role</Label>
-            <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="GUARD">Security Guard</SelectItem>
-                <SelectItem value="SUPERVISOR">Supervisor</SelectItem>
-                <SelectItem value="ADMIN">Administrator</SelectItem>
-              </SelectContent>
-            </Select>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label>Role</Label>
+              <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="GUARD">Security Guard</SelectItem>
+                  <SelectItem value="SUPERVISOR">Supervisor</SelectItem>
+                  <SelectItem value="ADMIN">Administrator</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>License Number</Label>
+              <Input value={form.licenseNumber ?? ''} onChange={(e) => setForm({ ...form, licenseNumber: e.target.value })} placeholder="PSG-..." />
+            </div>
           </div>
           <div className="space-y-1.5">
             <Label>Avatar Color</Label>
@@ -470,16 +476,22 @@ function EditUserDialog({ user, open, onClose, supervisors }: {
               </Select>
             </div>
           </div>
-          <div className="space-y-1.5">
-            <Label>Role</Label>
-            <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="GUARD">Security Guard</SelectItem>
-                <SelectItem value="SUPERVISOR">Supervisor</SelectItem>
-                <SelectItem value="ADMIN">Administrator</SelectItem>
-              </SelectContent>
-            </Select>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label>Role</Label>
+              <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="GUARD">Security Guard</SelectItem>
+                  <SelectItem value="SUPERVISOR">Supervisor</SelectItem>
+                  <SelectItem value="ADMIN">Administrator</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>License Number</Label>
+              <Input value={form.licenseNumber ?? ''} onChange={(e) => setForm({ ...form, licenseNumber: e.target.value })} placeholder="PSG-..." />
+            </div>
           </div>
           <div className="space-y-1.5">
             <Label>Avatar Color</Label>
@@ -493,44 +505,7 @@ function EditUserDialog({ user, open, onClose, supervisors }: {
             </div>
           </div>
 
-          {form.role === 'GUARD' && (
-            <div className="space-y-3 rounded-lg glass border border-white/10 bg-white/5 p-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">Guard Details</p>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label>Rank</Label>
-                  <Input value={form.rank ?? ''} onChange={(e) => setForm({ ...form, rank: e.target.value })} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Shift</Label>
-                  <Select value={form.shift} onValueChange={(v) => setForm({ ...form, shift: v })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="DAY">Day</SelectItem>
-                      <SelectItem value="NIGHT">Night</SelectItem>
-                      <SelectItem value="ROTATING">Rotating</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label>Supervisor</Label>
-                  <Select value={form.supervisorId || '__none__'} onValueChange={(v) => setForm({ ...form, supervisorId: v === '__none__' ? '' : v })}>
-                    <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__none__">None</SelectItem>
-                      {supervisors.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label>License Number</Label>
-                  <Input value={form.licenseNumber ?? ''} onChange={(e) => setForm({ ...form, licenseNumber: e.target.value })} />
-                </div>
-              </div>
-            </div>
-          )}
+          {/* Guard Details section removed — License Number is now beside Role above */}
           {form.role === 'SUPERVISOR' && (
             <div className="space-y-1.5 rounded-lg glass border border-white/10 bg-white/5 p-3">
               <Label>Department</Label>

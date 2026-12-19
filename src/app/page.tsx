@@ -53,9 +53,9 @@ export default function Home() {
 
   if (meLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
+      <div className="flex min-h-screen items-center justify-center bg-slate-950">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-violet-500" />
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-emerald-500" />
           <p className="text-sm text-slate-500">Loading PatrolTrack…</p>
         </div>
       </div>
@@ -105,8 +105,8 @@ export default function Home() {
         {view === 'settings' && user.role !== 'ADMIN' && (
           <div className="p-6 text-center text-sm text-slate-500">Settings are only available to administrators.</div>
         )}
-        {view === 'notice' && (user.role === 'SUPERVISOR' || user.role === 'ADMIN') && <NoticeView currentUser={user} />}
-        {view === 'notice' && user.role !== 'SUPERVISOR' && user.role !== 'ADMIN' && (
+        {view === 'notice' && user.role === 'SUPERVISOR' && <NoticeView currentUser={user} />}
+        {view === 'notice' && user.role !== 'SUPERVISOR' && (
           <div className="p-6 text-center text-sm text-slate-500">Notice management is only available to supervisors.</div>
         )}
       </AppShell>
@@ -137,6 +137,20 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
       setActiveFeature((prev) => (prev + 1) % 4)
     }, 3000)
     return () => clearInterval(interval)
+  }, [])
+
+  // Full-screen lock: dark html background (no white borders/overscroll flash)
+  // and no page-level scrollbars — the login page handles its own scrolling.
+  React.useEffect(() => {
+    const root = document.documentElement
+    const prevBg = root.style.backgroundColor
+    const prevOverflow = document.body.style.overflow
+    root.style.backgroundColor = '#020617'
+    document.body.style.overflow = 'hidden'
+    return () => {
+      root.style.backgroundColor = prevBg
+      document.body.style.overflow = prevOverflow
+    }
   }, [])
 
   const submit = async (e: React.FormEvent) => {
@@ -173,7 +187,7 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
   ]
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-violet-950/50 p-4">
+    <div className="fixed inset-0 z-50 overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-violet-950/50">
       {/* ─── Background effects ─── */}
       <div className="absolute left-1/4 top-1/4 h-96 w-96 animate-pulse rounded-full bg-violet-600/15 blur-[120px]" />
       <div className="absolute bottom-1/4 right-1/4 h-96 w-96 animate-pulse rounded-full bg-fuchsia-600/10 blur-[120px]" style={{ animationDelay: '2s' }} />
@@ -185,9 +199,12 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
         }}
       />
 
-      {/* ─── Main container ─── */}
-      <div className={`relative z-10 w-full max-w-5xl transition-all duration-1000 ${mounted ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'}`}>
-        <div className="grid gap-8 lg:grid-cols-2">
+      {/* ─── Internal scroll layer — the page itself NEVER scrolls (no white gutter) ─── */}
+      <div className="login-scroll absolute inset-0 overflow-y-auto overflow-x-hidden overscroll-none">
+      {/* ─── Main container — fills viewport, vertically centered ─── */}
+      <div className={`relative z-10 flex min-h-full w-full items-center justify-center px-6 py-8 transition-all duration-1000 sm:px-10 lg:px-16 xl:px-24 ${mounted ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'}`}>
+        <div className="w-full max-w-[1600px]">
+        <div className="mx-auto grid w-full gap-10 lg:grid-cols-[1.2fr_1fr] lg:gap-16 xl:gap-24">
           {/* ════════════════════════════════════════════════════════════════════
               LEFT: Branding + Feature Showcase
              ════════════════════════════════════════════════════════════════════ */}
@@ -372,11 +389,13 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
                 </div>
               </div>
 
-              <p className="mt-6 text-center text-[10px] text-slate-600">
+                            <p className="mt-6 text-center text-[10px] text-slate-600">
                 © 2025 PatrolTrack · Security Guard Patrol System with Real-Time Monitoring
               </p>
             </div>
           </div>
+        </div>
+        </div>
         </div>
       </div>
     </div>

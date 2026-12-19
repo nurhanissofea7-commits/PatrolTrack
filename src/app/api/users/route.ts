@@ -43,6 +43,7 @@ export async function GET(req: NextRequest) {
         rank: guard.rank,
         shift: guard.shift,
         supervisor: supervisorInfo,
+        licenseNumber: guard.licenseNumber ?? null,
       } : null,
       supervisor: supervisor ? { id: supervisor.id, department: supervisor.department } : null,
     })

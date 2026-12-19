@@ -99,8 +99,10 @@ export function AppShell({
   React.useEffect(() => setMounted(true), [])
 
     const items = NAV.filter((n) => {
+    // adminOnly items only show for ADMIN
     if (n.adminOnly && user.role !== 'ADMIN') return false
-    if (n.supervisorOnly && user.role !== 'SUPERVISOR' && user.role !== 'ADMIN') return false
+    // supervisorOnly items show ONLY for SUPERVISOR (not admin)
+    if (n.supervisorOnly && user.role !== 'SUPERVISOR') return false
     return true
   })
   const activeLabel = VIEW_LABELS[view]

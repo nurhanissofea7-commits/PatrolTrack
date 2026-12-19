@@ -434,8 +434,8 @@ function ScheduleCard({ schedule, onClick, onEdit, onDelete, onCancel }: {
       <div className={cn('absolute left-0 top-0 h-full w-1', statusAccent[schedule.status] ?? 'bg-slate-400')} />
       <div className="flex items-start justify-between gap-2 pl-1">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-foreground">{schedule.name}</p>
-          <p className="truncate text-[11px] text-muted-foreground">{schedule.routeName}</p>
+          <p className="truncate text-sm font-bold text-foreground">{schedule.routeName}</p>
+
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <span className={cn('rounded-full px-2 py-0.5 text-[9px] font-bold uppercase', statusBadge[schedule.status] ?? statusBadge.SCHEDULED)}>{schedule.status.replace(/_/g, ' ')}</span>
@@ -596,7 +596,7 @@ function EditScheduleDialog({ schedule, onClose }: {
       <DialogContent className="max-w-md max-h-[88vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Pencil className="h-5 w-5 text-violet-500" /> Edit Schedule</DialogTitle>
-          <DialogDescription>{schedule.name} · {schedule.routeName}</DialogDescription>
+          <DialogDescription>{schedule.routeName} · {schedule.guardName ?? 'Unassigned'}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
@@ -933,18 +933,7 @@ function CreateScheduleDialog({ open, onOpenChange }: { open: boolean; onOpenCha
         </DialogHeader>
 
         <div className="space-y-4">
-          {/* ─── Section A: Schedule Name ────────────────────── */}
-          <div className="space-y-1.5">
-            <Label>Schedule Name</Label>
-            <Select value={form.name} onValueChange={(v) => setForm({ ...form, name: v })}>
-              <SelectTrigger className="glass"><SelectValue placeholder="Select schedule name" /></SelectTrigger>
-              <SelectContent>
-                {scheduleNames.map((name) => (
-                  <SelectItem key={name} value={name}>{name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {/* Schedule Name field is hidden — auto-generated from route name */}
 
           {/* ─── Section B: Patrol Route ─────────────────────── */}
           <div className="space-y-1.5">
@@ -1123,10 +1112,6 @@ function CreateScheduleDialog({ open, onOpenChange }: { open: boolean; onOpenCha
             <div className="glass rounded-xl border border-violet-500/20 bg-violet-500/5 p-3">
               <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">Schedule Summary</p>
               <div className="space-y-1 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Name</span>
-                  <span className="font-semibold text-foreground">{form.name || `Patrol — ${selectedRoute?.name ?? 'Route'}`}</span>
-                </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Route</span>
                   <span className="font-semibold text-foreground">{selectedRoute?.name ?? '—'}</span>
