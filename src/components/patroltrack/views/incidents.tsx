@@ -45,11 +45,18 @@ export function IncidentsView() {
   return (
     <div className="space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight">Incident Reports</h2>
+          <p className="text-sm text-muted-foreground">Review and manage incident reports submitted by guards.</p>
+        </div>
         <div className="flex flex-wrap items-center gap-3">
-          <div>
-            <h2 className="text-xl font-bold tracking-tight">Incident Reports</h2>
-            <p className="text-sm text-muted-foreground">Review and manage incident reports submitted by guards.</p>
-          </div>
+          <Tabs value={tab} onValueChange={(v) => setTab(v as typeof STATUS_TABS[number])}>
+            <TabsList>
+              {STATUS_TABS.map((t) => (
+                <TabsTrigger key={t} value={t} className="text-xs">{t === 'ALL' ? 'All' : t.charAt(0) + t.slice(1).toLowerCase()}</TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
           <RefreshControl
             intervalMs={autoRefresh.intervalMs}
             onIntervalChange={autoRefresh.updateInterval}
@@ -60,13 +67,6 @@ export function IncidentsView() {
             isEnabled={autoRefresh.isEnabled}
           />
         </div>
-        <Tabs value={tab} onValueChange={(v) => setTab(v as typeof STATUS_TABS[number])}>
-          <TabsList>
-            {STATUS_TABS.map((t) => (
-              <TabsTrigger key={t} value={t} className="text-xs">{t === 'ALL' ? 'All' : t.charAt(0) + t.slice(1).toLowerCase()}</TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
       </div>
 
       {isLoading ? (

@@ -94,6 +94,10 @@ export function SettingsView({ user }: { user: SessionUser }) {
               <Input type="number" value={form['auth.maxFailedLogins'] ?? ''} onChange={(e) => setForm({ ...form, 'auth.maxFailedLogins': e.target.value })} className="w-24" />
               <span className="text-xs text-muted-foreground/70">attempts</span>
             </SettingRow>
+            <SettingRow icon={Clock} label="Attendance Grace Period" hint="Clock-ins within this window after shift start are On Time (late detection)">
+              <Input type="number" value={form['attendance.graceMinutes'] ?? ''} onChange={(e) => setForm({ ...form, 'attendance.graceMinutes': e.target.value })} className="w-24" />
+              <span className="text-xs text-muted-foreground/70">minutes</span>
+            </SettingRow>
             <Button onClick={() => saveMutation.mutate(form)} disabled={saveMutation.isPending} className="bg-violet-600 hover:bg-violet-700">
               <Save className="mr-1.5 h-4 w-4" /> {saveMutation.isPending ? 'Saving...' : 'Save Settings'}
             </Button>
@@ -181,6 +185,7 @@ function SettingRow({ icon: Icon, label, hint, children }: { icon: React.Compone
 }
 
 // ─── Schedule Names Manager ──────────────────────────────────────────────────
+// Allows admins to add, rename, and remove predefined schedule names.
 function ScheduleNamesManager() {
   const qc = useQueryClient()
   const { data, isLoading } = useQuery({ queryKey: ['schedule-names'], queryFn: api.scheduleNames })
@@ -270,6 +275,7 @@ function ScheduleNamesManager() {
           >
             <CalendarClock className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50" />
             {editingIdx === idx ? (
+              // Edit mode
               <>
                 <Input
                   value={editValue}
@@ -292,6 +298,7 @@ function ScheduleNamesManager() {
                 </Button>
               </>
             ) : (
+              // View mode
               <>
                 <span className="flex-1 text-xs font-medium text-foreground truncate">{name}</span>
                 <Button

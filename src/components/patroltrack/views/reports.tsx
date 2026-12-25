@@ -54,7 +54,14 @@ export function ReportsView() {
           <h2 className="text-xl font-bold tracking-tight">Digital Patrol Reports</h2>
           <p className="text-sm text-muted-foreground">Auto-generated reports for completed patrols.</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Tabs value={tab} onValueChange={(v) => setTab(v as typeof STATUS_TABS[number])}>
+            <TabsList>
+              {STATUS_TABS.map((t) => (
+                <TabsTrigger key={t} value={t} className="text-xs">{t === 'ALL' ? 'All' : t === 'COMPLETED_WITH_ISSUES' ? 'With Issues' : t.charAt(0) + t.slice(1).toLowerCase()}</TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
           <RefreshControl
             intervalMs={autoRefresh.intervalMs}
             onIntervalChange={autoRefresh.updateInterval}
@@ -64,13 +71,6 @@ export function ReportsView() {
             connectionOk={autoRefresh.connectionOk}
             isEnabled={autoRefresh.isEnabled}
           />
-          <Tabs value={tab} onValueChange={(v) => setTab(v as typeof STATUS_TABS[number])}>
-            <TabsList>
-              {STATUS_TABS.map((t) => (
-                <TabsTrigger key={t} value={t} className="text-xs">{t === 'ALL' ? 'All' : t === 'COMPLETED_WITH_ISSUES' ? 'With Issues' : t.charAt(0) + t.slice(1).toLowerCase()}</TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
         </div>
       </div>
 
@@ -120,6 +120,7 @@ function ReportDialog({ sessionId, onClose }: { sessionId: string; onClose: () =
   const [pdfLoading, setPdfLoading] = React.useState(false)
 
   const handlePrint = () => {
+    // Small delay to ensure the hidden print layout is rendered with data
     setTimeout(() => window.print(), 100)
   }
 
@@ -145,11 +146,12 @@ function ReportDialog({ sessionId, onClose }: { sessionId: string; onClose: () =
       printEl.style.display = 'block'
       printEl.style.width = '794px' // A4 width at 96 DPI (~210mm)
 
+      // Wait a moment for the browser to render
       await new Promise((r) => setTimeout(r, 200))
 
       // Capture the print layout as a canvas image
       const canvas = await html2canvas(printEl, {
-        scale: 2,
+        scale: 2, // 2x for better quality
         useCORS: true,
         backgroundColor: '#ffffff',
         windowWidth: printEl.scrollWidth,
@@ -164,33 +166,45 @@ function ReportDialog({ sessionId, onClose }: { sessionId: string; onClose: () =
       printEl.style.width = ''
 
       // Create A4 PDF from the canvas
-      const pdf = new jsPDF('p', 'mm', 'a4')
-      const pdfWidth = 210
-      const pdfHeight = 297
-      const margin = 10
+      const pdf = new jsPDF('p', 'mm', 'a4') // portrait, millimeters, A4
+      const pdfWidth = 210 // A4 width in mm
+      const pdfHeight = 297 // A4 height in mm
+      const margin = 10 // 10mm margin
       const contentWidth = pdfWidth - margin * 2
       const contentHeight = (canvas.height * contentWidth) / canvas.width
 
+      // If content fits on one page, add it directly
       if (contentHeight <= pdfHeight - margin * 2) {
-        // Single page
         const imgData = canvas.toDataURL('image/png')
         pdf.addImage(imgData, 'PNG', margin, margin, contentWidth, contentHeight)
       } else {
-        // Multiple pages — slice the canvas
+        // Content spans multiple pages — slice the canvas
+        let heightLeft = contentHeight
+        let position = margin
         const pageContentHeight = pdfHeight - margin * 2
         const canvasPageHeight = (canvas.width * pageContentHeight) / contentWidth
-        let heightLeft = contentHeight
-        let page = 0
 
+        let page = 0
         while (heightLeft > 0) {
+          // Create a slice of the canvas for this page
           const pageCanvas = document.createElement('canvas')
           pageCanvas.width = canvas.width
           pageCanvas.height = Math.min(canvasPageHeight, canvas.height - page * canvasPageHeight)
           const ctx = pageCanvas.getContext('2d')
           if (!ctx) break
+
+          // Fill white background
           ctx.fillStyle = '#ffffff'
           ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height)
-          ctx.drawImage(canvas, 0, page * canvasPageHeight, canvas.width, pageCanvas.height, 0, 0, canvas.width, pageCanvas.height)
+
+          // Draw the slice from the main canvas
+          ctx.drawImage(
+            canvas,
+            0, page * canvasPageHeight, // source x, y
+            canvas.width, pageCanvas.height, // source width, height
+            0, 0, // dest x, y
+            canvas.width, pageCanvas.height // dest width, height
+          )
 
           const imgData = pageCanvas.toDataURL('image/png')
           if (page > 0) pdf.addPage()
@@ -201,10 +215,13 @@ function ReportDialog({ sessionId, onClose }: { sessionId: string; onClose: () =
         }
       }
 
-      // Generate meaningful filename and download
+      // Generate meaningful filename
       const guardName = session.guardName?.replace(/[^a-zA-Z0-9]/g, '_') ?? 'Unknown'
       const dateStr = format(session.startedAt, 'yyyy-MM-dd')
-      pdf.save(`PatrolTrack_Report_${guardName}_${dateStr}.pdf`)
+      const filename = `PatrolTrack_Report_${guardName}_${dateStr}.pdf`
+
+      // Directly download the PDF
+      pdf.save(filename)
     } catch (err: any) {
       console.error('[PDF download error]', err)
       toast.error(`Failed to generate PDF: ${err?.message ?? 'Unknown error'}`)
@@ -300,7 +317,7 @@ function ReportDialog({ sessionId, onClose }: { sessionId: string; onClose: () =
                                   <p className="mt-0.5 text-[11px] text-muted-foreground/70">
                                     {format(v.capturedAt, 'dd MMM, HH:mm:ss')} ·&nbsp;
                                     {v.distanceToCheckpoint >= 0 ? `${Math.round(v.distanceToCheckpoint)}m` : 'no GPS'} ·&nbsp;
-                                    {v.timingStatus.replace(/_/g, ' ')} ·
+                                    {v.timingStatus.replace(/_/g, ' ')} ·&nbsp;
                                     {' '}<span className={`${v.status === 'VERIFIED' ? 'text-violet-600' : v.status === 'FLAGGED' ? 'text-amber-600' : 'text-rose-600'}`}>{v.status}</span>
                                   </p>
                                 ) : (
@@ -339,14 +356,16 @@ function ReportDialog({ sessionId, onClose }: { sessionId: string; onClose: () =
         </DialogContent>
       </Dialog>
 
-      {/* Dedicated Print Layout (hidden on screen, visible only when printing) */}
+      {/* ─── Dedicated Print Layout (hidden on screen, visible only when printing) ─── */}
       {session && <PrintPatrolReport session={session} />}
     </>
   )
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// PRINT PATROL REPORT — Dedicated A4 print layout (white background)
+// PRINT PATROL REPORT — Dedicated A4 print layout (white background, professional)
+// This component is hidden on screen (display: none) and only rendered for printing.
+// The @media print CSS in globals.css hides everything else and shows only this.
 // ═══════════════════════════════════════════════════════════════════════════
 function PrintPatrolReport({ session }: { session: any }) {
   const cappedCompleted = Math.min(session.completedCount, session.totalCheckpoints)
@@ -354,6 +373,7 @@ function PrintPatrolReport({ session }: { session: any }) {
   const reportRef = `PTR-${session.id.slice(-8).toUpperCase()}`
   const generatedAt = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur' })
 
+  // Calculate duration if not provided
   const duration = session.durationMin ? formatDuration(session.durationMin) :
     session.endedAt ? formatDuration(Math.round((new Date(session.endedAt).getTime() - new Date(session.startedAt).getTime()) / 60000)) : 'In Progress'
 
@@ -361,7 +381,7 @@ function PrintPatrolReport({ session }: { session: any }) {
 
   return (
     <div className="patrol-report-print-root hidden print:block" style={{ fontFamily: 'Arial, Helvetica, sans-serif', color: '#1e293b', background: '#ffffff', padding: '20px', maxWidth: '210mm', margin: '0 auto' }}>
-      {/* A. Report Header */}
+      {/* ─── A. Report Header ─── */}
       <div style={{ borderBottom: '2px solid #7C3AED', paddingBottom: '12px', marginBottom: '16px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -383,7 +403,7 @@ function PrintPatrolReport({ session }: { session: any }) {
         <p style={{ textAlign: 'center', fontSize: '10px', color: '#64748b' }}>Security Operations — Official Patrol Record</p>
       </div>
 
-      {/* B. Patrol Information */}
+      {/* ─── B. Patrol Information ─── */}
       <table style={{ width: '100%', fontSize: '10px', marginBottom: '14px', borderCollapse: 'collapse' }}>
         <tbody>
           <tr>
@@ -422,7 +442,7 @@ function PrintPatrolReport({ session }: { session: any }) {
         </tbody>
       </table>
 
-      {/* C. Patrol Performance Summary */}
+      {/* ─── C. Patrol Performance Summary ─── */}
       <div style={{ marginBottom: '14px' }}>
         <div style={{ fontSize: '11px', fontWeight: 'bold', borderBottom: '1px solid #cbd5e1', paddingBottom: '3px', marginBottom: '6px', color: '#1e293b' }}>Patrol Performance Summary</div>
         <table style={{ width: '100%', fontSize: '10px', borderCollapse: 'collapse' }}>
@@ -449,7 +469,7 @@ function PrintPatrolReport({ session }: { session: any }) {
         </table>
       </div>
 
-      {/* D. Patrol Summary */}
+      {/* ─── D. Patrol Summary ─── */}
       <div style={{ marginBottom: '14px', padding: '8px 10px', background: '#f8fafc', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
         <div style={{ fontSize: '9px', fontWeight: 'bold', textTransform: 'uppercase', color: '#64748b', marginBottom: '3px' }}>Patrol Summary</div>
         <p style={{ fontSize: '10px', lineHeight: '1.5', color: '#334155' }}>
@@ -462,7 +482,7 @@ function PrintPatrolReport({ session }: { session: any }) {
         </p>
       </div>
 
-      {/* E. Checkpoint Verification Records */}
+      {/* ─── E. Checkpoint Verification Records ─── */}
       <div style={{ marginBottom: '14px' }}>
         <div style={{ fontSize: '11px', fontWeight: 'bold', borderBottom: '1px solid #cbd5e1', paddingBottom: '3px', marginBottom: '6px', color: '#1e293b' }}>Checkpoint Verification Records</div>
         <table style={{ width: '100%', fontSize: '9px', borderCollapse: 'collapse' }}>
@@ -507,7 +527,7 @@ function PrintPatrolReport({ session }: { session: any }) {
         </table>
       </div>
 
-      {/* F. Checkpoint Evidence Photos */}
+      {/* ─── F. Checkpoint Evidence Photos ─── */}
       {session.checkpoints?.some((c: any) => c.verification?.photoUrl) && (
         <div style={{ marginBottom: '14px', breakInside: 'avoid' }}>
           <div style={{ fontSize: '11px', fontWeight: 'bold', borderBottom: '1px solid #cbd5e1', paddingBottom: '3px', marginBottom: '6px', color: '#1e293b' }}>Checkpoint Evidence Photos</div>
@@ -524,7 +544,7 @@ function PrintPatrolReport({ session }: { session: any }) {
         </div>
       )}
 
-      {/* G. Incident Reports */}
+      {/* ─── G. Incident Reports ─── */}
       <div style={{ marginBottom: '14px' }}>
         <div style={{ fontSize: '11px', fontWeight: 'bold', borderBottom: '1px solid #cbd5e1', paddingBottom: '3px', marginBottom: '6px', color: '#1e293b' }}>Incident Reports</div>
         {hasIncidents ? (
@@ -555,7 +575,7 @@ function PrintPatrolReport({ session }: { session: any }) {
         )}
       </div>
 
-      {/* H. Report Footer */}
+      {/* ─── H. Report Footer ─── */}
       <div style={{ borderTop: '1px solid #cbd5e1', paddingTop: '6px', marginTop: '10px', fontSize: '8px', color: '#94a3b8', textAlign: 'center' }}>
         <div>PatrolTrack Security Operations System · Official Patrol Record</div>
         <div>Report Reference: {reportRef} · Generated: {generatedAt}</div>

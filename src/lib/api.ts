@@ -2,8 +2,10 @@
 import type {
   Guard, PatrolRoute, Checkpoint, Schedule, PatrolSession,
   Incident, AppNotification, Announcement, AuditLog, DashboardStats, SessionUser,
-  CheckpointToken, TokenValidationResult,
+  CheckpointToken, TokenValidationResult, ReferenceLocation,
 } from './types'
+
+import type { GuardAttendanceMe, WorkShift, AttendanceRecord, LeaveRecord } from './types'
 
 const TOKEN_KEY = 'pt_session_token'
 
@@ -95,7 +97,12 @@ export const api = {
   checkpoints: (routeId?: string) => get<{ checkpoints: Checkpoint[] }>(`/api/checkpoints${routeId ? `?routeId=${routeId}` : ''}`),
   createCheckpoint: (body: Record<string, unknown>) => post('/api/checkpoints', body),
   updateCheckpoint: (id: string, body: Record<string, unknown>) => patch(`/api/checkpoints/${id}`, body),
-  deleteCheckpoint: (id: string) => post(`/api/checkpoints/${id}/delete`, {}),
+  deleteCheckpoint: (id: string) => del(`/api/checkpoints/${id}`),
+  // Reference locations (UiTM Arau buildings etc.) — managed via Checkpoints page
+  locations: () => get<{ locations: ReferenceLocation[] }>('/api/locations'),
+  createLocation: (body: { name: string; lat: number | string; lng: number | string; description?: string | null }) => post<{ location: ReferenceLocation }>('/api/locations', body),
+  updateLocation: (id: string, body: { name?: string; lat?: number | string; lng?: number | string; description?: string | null }) => patch('/api/locations/' + id, body),
+  deleteLocation: (id: string) => del<{ ok: boolean; detachedCheckpoints: number }>('/api/locations/' + id),
 
   // schedules
   schedules: () => get<{ schedules: Schedule[] }>('/api/schedules'),
@@ -243,6 +250,44 @@ export const api = {
   updateSchedule: (id: string, body: Record<string, unknown>) =>
     patch<{ schedule: any }>(`/api/schedules/${id}`, body),
   deleteSchedule: (id: string) => del<{ success: boolean }>(`/api/schedules/${id}`),
+
+    // ─── Attendance & Duty Management ───────────────────────────────────────
+  // Guard's own attendance dashboard data (duty status, shift, today, history)
+  myAttendance: () => get<GuardAttendanceMe>('/api/attendance/me'),
+  clockIn: () => post<{ attendance: any; dutyStatus: string }>('/api/attendance/clock-in', {}),
+  clockOut: () => post<{ attendance: any; dutyStatus: string }>('/api/attendance/clock-out', {}),
+  startBreak: () => post<{ break: any; dutyStatus: string }>('/api/attendance/break', { action: 'start' }),
+  endBreak: () => post<{ break: any; dutyStatus: string }>('/api/attendance/break', { action: 'end' }),
+
+  // Attendance records — guards see only their own (server-enforced)
+  attendance: (filters?: { guardId?: string; date?: string; attendanceStatus?: string; shiftId?: string; q?: string }) => {
+    const params = new URLSearchParams()
+    if (filters?.guardId) params.set('guardId', filters.guardId)
+    if (filters?.date) params.set('date', filters.date)
+    if (filters?.attendanceStatus) params.set('attendanceStatus', filters.attendanceStatus)
+    if (filters?.shiftId) params.set('shiftId', filters.shiftId)
+    if (filters?.q) params.set('q', filters.q)
+    const qs = params.toString()
+    return get<{ records: AttendanceRecord[]; summary: any }>(`/api/attendance${qs ? '?' + qs : ''}`)
+  },
+
+  // Working shift definitions
+  shifts: () => get<{ shifts: WorkShift[] }>('/api/shifts'),
+  createShift: (body: { name: string; startTime: string; endTime: string; days?: string }) =>
+    post<{ shift: WorkShift }>('/api/shifts', body),
+  updateShift: (id: string, body: { name: string; startTime: string; endTime: string; days?: string }) =>
+    patch<{ ok: boolean }>('/api/shifts', { id, ...body }),
+  deleteShift: (id: string) => del<{ ok: boolean }>(`/api/shifts?id=${encodeURIComponent(id)}`),
+
+  // Guard shift assignment (supervisor/admin)
+  assignGuardShift: (guardId: string, workShiftId: string | null) =>
+    patch<{ ok: boolean }>(`/api/guards/${guardId}`, { workShiftId }),
+
+  // Leave records
+  leaves: (guardId?: string) => get<{ leaves: LeaveRecord[] }>(`/api/leave${guardId ? `?guardId=${guardId}` : ''}`),
+  createLeave: (body: { guardId: string; startDate: string; endDate: string; reason?: string }) =>
+    post<{ leave: LeaveRecord }>('/api/leave', body),
+  cancelLeave: (id: string) => del<{ ok: boolean }>(`/api/leave?id=${encodeURIComponent(id)}`),
 }
 
 export interface UserSummary {

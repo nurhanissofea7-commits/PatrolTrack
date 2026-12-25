@@ -79,10 +79,12 @@ export function SchedulesView({ initialFilter }: { initialFilter?: StatusTab }) 
   const filteredSchedules = React.useMemo(() => {
     let result = schedules
 
+    // Status filter
     if (statusTab !== 'all') {
       result = result.filter(s => s.status === statusTab)
     }
 
+    // Search filter
     if (search.trim()) {
       const q = search.toLowerCase()
       result = result.filter(s =>
@@ -93,11 +95,13 @@ export function SchedulesView({ initialFilter }: { initialFilter?: StatusTab }) 
       )
     }
 
+    // Date filter
     if (dateFilter !== 'all') {
       const now = new Date()
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
       const tomorrow = new Date(today.getTime() + 86400000)
       const weekEnd = new Date(today.getTime() + 7 * 86400000)
+
       result = result.filter(s => {
         const sDate = toDate(s.startTime)
         if (!sDate) return false
@@ -109,10 +113,12 @@ export function SchedulesView({ initialFilter }: { initialFilter?: StatusTab }) 
       })
     }
 
+    // Priority filter
     if (priorityFilter !== 'all') {
       result = result.filter(s => s.priority === priorityFilter)
     }
 
+    // Guard filter
     if (guardFilter !== 'all') {
       if (guardFilter === 'unassigned') {
         result = result.filter(s => !s.guardId)
@@ -125,12 +131,24 @@ export function SchedulesView({ initialFilter }: { initialFilter?: StatusTab }) 
     result = [...result]
     const priorityOrder: Record<string, number> = { CRITICAL: 0, HIGH: 1, NORMAL: 2, LOW: 3 }
     switch (sortBy) {
-      case 'date-earliest': result.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()); break
-      case 'date-latest': result.sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime()); break
-      case 'priority-high': result.sort((a, b) => (priorityOrder[a.priority] ?? 9) - (priorityOrder[b.priority] ?? 9)); break
-      case 'priority-low': result.sort((a, b) => (priorityOrder[b.priority] ?? 9) - (priorityOrder[a.priority] ?? 9)); break
-      case 'name-az': result.sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '')); break
-      case 'guard-az': result.sort((a, b) => (a.guardName ?? 'zzz').localeCompare(b.guardName ?? 'zzz')); break
+      case 'date-earliest':
+        result.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
+        break
+      case 'date-latest':
+        result.sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime())
+        break
+      case 'priority-high':
+        result.sort((a, b) => (priorityOrder[a.priority] ?? 9) - (priorityOrder[b.priority] ?? 9))
+        break
+      case 'priority-low':
+        result.sort((a, b) => (priorityOrder[b.priority] ?? 9) - (priorityOrder[a.priority] ?? 9))
+        break
+      case 'name-az':
+        result.sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
+        break
+      case 'guard-az':
+        result.sort((a, b) => (a.guardName ?? 'zzz').localeCompare(b.guardName ?? 'zzz'))
+        break
     }
 
     return result
@@ -145,7 +163,7 @@ export function SchedulesView({ initialFilter }: { initialFilter?: StatusTab }) 
     setGuardFilter('all')
   }
 
-    // Cancel schedule mutation
+  // Cancel schedule mutation
   const cancelMutation = useMutation({
     mutationFn: (id: string) => api.updateSchedule(id, { status: 'CANCELLED' }),
     onSuccess: () => {
@@ -174,7 +192,10 @@ export function SchedulesView({ initialFilter }: { initialFilter?: StatusTab }) 
           <h2 className="text-xl font-bold tracking-tight">Patrol Schedules</h2>
           <p className="text-sm text-muted-foreground">Create, assign and monitor patrol schedules.</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button onClick={() => setOpen(true)} className="bg-violet-600 hover:bg-violet-700">
+            <Plus className="mr-1.5 h-4 w-4" /> New Schedule
+          </Button>
           <RefreshControl
             intervalMs={autoRefresh.intervalMs}
             onIntervalChange={autoRefresh.updateInterval}
@@ -184,9 +205,6 @@ export function SchedulesView({ initialFilter }: { initialFilter?: StatusTab }) 
             connectionOk={autoRefresh.connectionOk}
             isEnabled={autoRefresh.isEnabled}
           />
-          <Button onClick={() => setOpen(true)} className="bg-violet-600 hover:bg-violet-700">
-            <Plus className="mr-1.5 h-4 w-4" /> New Schedule
-          </Button>
         </div>
       </div>
 
@@ -410,13 +428,19 @@ function ScheduleCard({ schedule, onClick, onEdit, onDelete, onCancel }: {
   onDelete?: () => void
   onCancel?: () => void
 }) {
+  // Status config with left-edge accent colors
   const statusAccent: Record<string, string> = {
-    SCHEDULED: 'bg-sky-500', IN_PROGRESS: 'bg-violet-500', COMPLETED: 'bg-emerald-500',
-    CANCELLED: 'bg-slate-400', MISSED: 'bg-amber-500',
+    SCHEDULED: 'bg-sky-500',
+    IN_PROGRESS: 'bg-violet-500',
+    COMPLETED: 'bg-emerald-500',
+    CANCELLED: 'bg-slate-400',
+    MISSED: 'bg-amber-500',
   }
   const statusBadge: Record<string, string> = {
-    SCHEDULED: 'bg-sky-500/15 text-sky-600 dark:text-sky-400', IN_PROGRESS: 'bg-violet-500/15 text-violet-600 dark:text-violet-400',
-    COMPLETED: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400', CANCELLED: 'bg-slate-500/15 text-slate-600 dark:text-slate-400',
+    SCHEDULED: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
+    IN_PROGRESS: 'bg-violet-500/15 text-violet-600 dark:text-violet-400',
+    COMPLETED: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+    CANCELLED: 'bg-slate-500/15 text-slate-600 dark:text-slate-400',
     MISSED: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
   }
   const start = toDate(schedule.startTime)
@@ -430,46 +454,132 @@ function ScheduleCard({ schedule, onClick, onEdit, onDelete, onCancel }: {
   const canDelete = !isInProgress
 
   return (
-    <div onClick={isInProgress && onClick ? onClick : undefined} className={cn('glass relative flex flex-col overflow-hidden rounded-xl border border-white/10 bg-white/5 p-4', isInProgress && onClick ? 'cursor-pointer transition-all hover:border-violet-500/30 hover:shadow-md hover:shadow-violet-500/5' : '')}>
+    <div
+      onClick={isInProgress && onClick ? onClick : undefined}
+      className={cn(
+        'glass relative flex flex-col overflow-hidden rounded-xl border border-white/10 bg-white/5 p-4',
+        isInProgress && onClick ? 'cursor-pointer transition-all hover:border-violet-500/30 hover:shadow-md hover:shadow-violet-500/5' : ''
+      )}
+    >
+      {/* Left edge accent */}
       <div className={cn('absolute left-0 top-0 h-full w-1', statusAccent[schedule.status] ?? 'bg-slate-400')} />
+
+      {/* Header: name + route + status + actions */}
       <div className="flex items-start justify-between gap-2 pl-1">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-bold text-foreground">{schedule.routeName}</p>
-
+          <p className="truncate text-[11px] text-muted-foreground">{schedule.guardName ?? 'Unassigned'}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <span className={cn('rounded-full px-2 py-0.5 text-[9px] font-bold uppercase', statusBadge[schedule.status] ?? statusBadge.SCHEDULED)}>{schedule.status.replace(/_/g, ' ')}</span>
+          <span className={cn('rounded-full px-2 py-0.5 text-[9px] font-bold uppercase', statusBadge[schedule.status] ?? statusBadge.SCHEDULED)}>
+            {schedule.status.replace(/_/g, ' ')}
+          </span>
+          {/* Action menu */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button onClick={(e) => e.stopPropagation()} className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-white/10 hover:text-foreground">
+              <button
+                onClick={(e) => e.stopPropagation()}
+                className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-white/10 hover:text-foreground"
+              >
                 <MoreVertical className="h-3.5 w-3.5" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-              {canEdit && onEdit && <DropdownMenuItem onClick={onEdit}><Pencil className="mr-2 h-3.5 w-3.5" /> Edit Schedule</DropdownMenuItem>}
-              {canCancel && onCancel && <DropdownMenuItem onClick={onCancel} className="text-amber-600 focus:text-amber-600"><X className="mr-2 h-3.5 w-3.5" /> Cancel Schedule</DropdownMenuItem>}
-              {isInProgress && onClick && <DropdownMenuItem onClick={onClick}><Activity className="mr-2 h-3.5 w-3.5" /> View Live Patrol</DropdownMenuItem>}
-              {isCompleted && onClick && schedule.lastSessionId && <DropdownMenuItem onClick={onClick}><FileText className="mr-2 h-3.5 w-3.5" /> View Report</DropdownMenuItem>}
-              {canDelete && onDelete && (<><DropdownMenuSeparator /><DropdownMenuItem onClick={onDelete} className="text-rose-600 focus:text-rose-600"><Trash2 className="mr-2 h-3.5 w-3.5" /> Delete Schedule</DropdownMenuItem></>)}
+              {canEdit && onEdit && (
+                <DropdownMenuItem onClick={onEdit}>
+                  <Pencil className="mr-2 h-3.5 w-3.5" /> Edit Schedule
+                </DropdownMenuItem>
+              )}
+              {canCancel && onCancel && (
+                <DropdownMenuItem onClick={onCancel} className="text-amber-600 focus:text-amber-600">
+                  <X className="mr-2 h-3.5 w-3.5" /> Cancel Schedule
+                </DropdownMenuItem>
+              )}
+              {isInProgress && onClick && (
+                <DropdownMenuItem onClick={onClick}>
+                  <Activity className="mr-2 h-3.5 w-3.5" /> View Live Patrol
+                </DropdownMenuItem>
+              )}
+              {isCompleted && onClick && schedule.lastSessionId && (
+                <DropdownMenuItem onClick={onClick}>
+                  <FileText className="mr-2 h-3.5 w-3.5" /> View Report
+                </DropdownMenuItem>
+              )}
+              {canDelete && onDelete && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={onDelete} className="text-rose-600 focus:text-rose-600">
+                    <Trash2 className="mr-2 h-3.5 w-3.5" /> Delete Schedule
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </div>
+
+      {/* Guard */}
       <div className="mt-3 flex items-center gap-2 pl-1">
-        {schedule.guardName ? (<><GuardAvatar name={schedule.guardName} color={schedule.guardColor ?? 'violet'} size="sm" /><span className="truncate text-xs font-medium text-foreground">{schedule.guardName}</span></>) : (<div className="flex items-center gap-1.5"><div className="flex h-7 w-7 items-center justify-center rounded-full bg-amber-500/10"><User className="h-3.5 w-3.5 text-amber-500" /></div><span className="text-xs text-amber-600 dark:text-amber-400">Unassigned</span></div>)}
+        {schedule.guardName ? (
+          <>
+            <GuardAvatar name={schedule.guardName} color={schedule.guardColor ?? 'violet'} size="sm" />
+            <span className="truncate text-xs font-medium text-foreground">{schedule.guardName}</span>
+          </>
+        ) : (
+          <div className="flex items-center gap-1.5">
+            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-amber-500/10">
+              <User className="h-3.5 w-3.5 text-amber-500" />
+            </div>
+            <span className="text-xs text-amber-600 dark:text-amber-400">Unassigned</span>
+          </div>
+        )}
       </div>
+
+      {/* Date + Time compact row */}
       <div className="mt-2.5 flex items-center gap-3 pl-1 text-[11px] text-muted-foreground">
         <span className="flex items-center gap-1"><CalendarClock className="h-3 w-3" />{start ? format(start, 'dd MMM yyyy') : '—'}</span>
         <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{start && end ? `${format(start, 'HH:mm')}–${format(end, 'HH:mm')}` : '—'}</span>
       </div>
-      {isInProgress && (<div className="mt-2.5 pl-1"><div className="mb-1 flex items-center justify-between text-[10px]"><span className="text-muted-foreground">Checkpoint Progress</span><span className="font-bold text-foreground">{Math.min(schedule.completedCount ?? 0, schedule.checkpointCount)} / {schedule.checkpointCount}</span></div><Progress value={schedule.checkpointCount ? Math.min(100, Math.round((schedule.completedCount ?? 0) / schedule.checkpointCount * 100)) : 0} className="h-1.5 [&>div]:bg-violet-500" /></div>)}
-      {isCompleted && (<p className="mt-2.5 pl-1 text-[10px] text-emerald-600 dark:text-emerald-400"><CheckCircle2 className="mr-1 inline h-3 w-3" />{Math.min(schedule.completedCount ?? schedule.checkpointCount, schedule.checkpointCount)} / {schedule.checkpointCount} checkpoints completed</p>)}
-      {isMissed && (<p className="mt-2.5 pl-1 text-[10px] text-amber-600 dark:text-amber-400"><AlertTriangle className="mr-1 inline h-3 w-3" />Patrol was not started within the scheduled time.</p>)}
+
+      {/* Progress (in-progress only) */}
+      {isInProgress && (
+        <div className="mt-2.5 pl-1">
+          <div className="mb-1 flex items-center justify-between text-[10px]">
+            <span className="text-muted-foreground">Checkpoint Progress</span>
+            <span className="font-bold text-foreground">{Math.min(schedule.completedCount ?? 0, schedule.checkpointCount)} / {schedule.checkpointCount}</span>
+          </div>
+          <Progress value={schedule.checkpointCount ? Math.min(100, Math.round((schedule.completedCount ?? 0) / schedule.checkpointCount * 100)) : 0} className="h-1.5 [&>div]:bg-violet-500" />
+        </div>
+      )}
+
+      {/* Completed info */}
+      {isCompleted && (
+        <p className="mt-2.5 pl-1 text-[10px] text-emerald-600 dark:text-emerald-400">
+          <CheckCircle2 className="mr-1 inline h-3 w-3" />{Math.min(schedule.completedCount ?? schedule.checkpointCount, schedule.checkpointCount)} / {schedule.checkpointCount} checkpoints completed
+        </p>
+      )}
+
+      {/* Missed info */}
+      {isMissed && (
+        <p className="mt-2.5 pl-1 text-[10px] text-amber-600 dark:text-amber-400">
+          <AlertTriangle className="mr-1 inline h-3 w-3" />Patrol was not started within the scheduled time.
+        </p>
+      )}
+
+      {/* Footer: checkpoints + priority */}
       <div className="mt-2.5 flex items-center justify-between pl-1">
-        <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><MapPinned className="h-3 w-3" />{schedule.checkpointCount} checkpoints</span>
+        <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+          <MapPinned className="h-3 w-3" />{schedule.checkpointCount} checkpoints
+        </span>
         <PriorityBadge priority={schedule.priority} />
       </div>
-      {schedule.instructions && (<p className="mt-2 line-clamp-1 pl-1 text-[10px] text-muted-foreground/70">📋 {schedule.instructions}</p>)}
+
+      {/* Instructions preview (1 line) */}
+      {schedule.instructions && (
+        <p className="mt-2 line-clamp-1 pl-1 text-[10px] text-muted-foreground/70">
+          📋 {schedule.instructions}
+        </p>
+      )}
     </div>
   )
 }
@@ -581,13 +691,24 @@ function EditScheduleDialog({ schedule, onClose }: {
       const dateStr = form.date || rawFormat(new Date(), 'yyyy-MM-dd')
       const startTime = new Date(`${dateStr}T${form.startTime}`)
       let endTime = new Date(`${dateStr}T${form.endTime}`)
-      if (endTime <= startTime) endTime = new Date(endTime.getTime() + 24 * 60 * 60 * 1000)
+      if (endTime <= startTime) {
+        endTime = new Date(endTime.getTime() + 24 * 60 * 60 * 1000)
+      }
       return api.updateSchedule(schedule.id, {
-        guardId: form.guardId || null, date: new Date(dateStr), startTime, endTime,
-        priority: form.priority, instructions: form.instructions || null, status: form.status,
+        guardId: form.guardId || null,
+        date: new Date(dateStr),
+        startTime,
+        endTime,
+        priority: form.priority,
+        instructions: form.instructions || null,
+        status: form.status,
       })
     },
-    onSuccess: () => { toast.success('Schedule updated'); qc.invalidateQueries({ queryKey: ['schedules'] }); onClose() },
+    onSuccess: () => {
+      toast.success('Schedule updated')
+      qc.invalidateQueries({ queryKey: ['schedules'] })
+      onClose()
+    },
     onError: (e: Error) => toast.error(e.message),
   })
 
@@ -595,37 +716,66 @@ function EditScheduleDialog({ schedule, onClose }: {
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md max-h-[88vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Pencil className="h-5 w-5 text-violet-500" /> Edit Schedule</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">
+            <Pencil className="h-5 w-5 text-violet-500" /> Edit Schedule
+          </DialogTitle>
           <DialogDescription>{schedule.routeName} · {schedule.guardName ?? 'Unassigned'}</DialogDescription>
         </DialogHeader>
+
         <div className="space-y-3">
+          {/* Guard */}
           <div className="space-y-1.5">
             <Label>Assigned Guard</Label>
             <Select value={form.guardId || '__none__'} onValueChange={(v) => setForm({ ...form, guardId: v === '__none__' ? '' : v })}>
               <SelectTrigger className="glass"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__none__">Unassigned</SelectItem>
-                {guards.map((g) => <SelectItem key={g.id} value={g.id}>{g.name} · {g.rank}</SelectItem>)}
+                {guards.map((g) => (
+                  <SelectItem key={g.id} value={g.id}>{g.name} · {g.rank}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
+
+          {/* Date & Time */}
           <div className="grid grid-cols-3 gap-2">
-            <div className="space-y-1.5"><Label>Date</Label><Input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="glass" /></div>
-            <div className="space-y-1.5"><Label>Start</Label><Input type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} className="glass" /></div>
-            <div className="space-y-1.5"><Label>End</Label><Input type="time" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} className="glass" /></div>
+            <div className="space-y-1.5">
+              <Label>Date</Label>
+              <Input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="glass" />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Start</Label>
+              <Input type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} className="glass" />
+            </div>
+            <div className="space-y-1.5">
+              <Label>End</Label>
+              <Input type="time" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} className="glass" />
+            </div>
           </div>
+
+          {/* Priority */}
           <div className="space-y-1.5">
             <Label>Priority</Label>
             <div className="grid grid-cols-4 gap-1.5">
-              {Object.entries(PRIORITY_CONFIG).map(([key, cfg]) => (
-                <button key={key} onClick={() => setForm({ ...form, priority: key })}
-                  className={cn('rounded-lg border px-2 py-1.5 text-[10px] font-bold transition-all active:scale-95',
-                    form.priority === key ? cn(cfg.border, cfg.bg, cfg.color) : 'border-white/10 bg-white/5 text-muted-foreground/70')}>
-                  {cfg.label}
-                </button>
-              ))}
+              {Object.entries(PRIORITY_CONFIG).map(([key, cfg]) => {
+                const isSelected = form.priority === key
+                return (
+                  <button
+                    key={key}
+                    onClick={() => setForm({ ...form, priority: key })}
+                    className={cn(
+                      'rounded-lg border px-2 py-1.5 text-[10px] font-bold transition-all active:scale-95',
+                      isSelected ? cn(cfg.border, cfg.bg, cfg.color) : 'border-white/10 bg-white/5 text-muted-foreground/70'
+                    )}
+                  >
+                    {cfg.label}
+                  </button>
+                )
+              })}
             </div>
           </div>
+
+          {/* Status */}
           <div className="space-y-1.5">
             <Label>Status</Label>
             <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
@@ -637,14 +787,27 @@ function EditScheduleDialog({ schedule, onClose }: {
               </SelectContent>
             </Select>
           </div>
+
+          {/* Instructions */}
           <div className="space-y-1.5">
             <Label>Special Instructions</Label>
-            <Textarea value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} rows={2} placeholder="Add instructions for the guard..." className="glass" />
+            <Textarea
+              value={form.instructions}
+              onChange={(e) => setForm({ ...form, instructions: e.target.value })}
+              rows={2}
+              placeholder="Add instructions for the guard..."
+              className="glass"
+            />
           </div>
         </div>
+
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={() => mutation.mutate()} disabled={mutation.isPending} className="bg-violet-600 hover:bg-violet-700">
+          <Button
+            onClick={() => mutation.mutate()}
+            disabled={mutation.isPending}
+            className="bg-violet-600 hover:bg-violet-700"
+          >
             {mutation.isPending ? 'Saving...' : 'Save Changes'}
           </Button>
         </DialogFooter>
@@ -883,6 +1046,8 @@ function CreateScheduleDialog({ open, onOpenChange }: { open: boolean; onOpenCha
     return errors
   }, [form, duration, conflict])
 
+  const canSubmit = validation.length === 0 && !mutation.isPending
+
   const mutation = useMutation({
     mutationFn: () => {
       const dateStr = form.date || rawFormat(new Date(), 'yyyy-MM-dd')
@@ -911,8 +1076,6 @@ function CreateScheduleDialog({ open, onOpenChange }: { open: boolean; onOpenCha
     },
     onError: (e: Error) => toast.error(e.message),
   })
-
-  const canSubmit = validation.length === 0 && !mutation.isPending
 
   const addInstruction = (suggestion: string) => {
     setForm((prev) => ({

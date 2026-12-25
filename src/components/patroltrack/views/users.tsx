@@ -87,11 +87,14 @@ export function UsersView({ currentUser }: { currentUser: SessionUser }) {
   return (
     <div className="space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight">User Management</h2>
+          <p className="text-sm text-muted-foreground">Manage accounts, roles and permissions.</p>
+        </div>
         <div className="flex flex-wrap items-center gap-3">
-          <div>
-            <h2 className="text-xl font-bold tracking-tight">User Management</h2>
-            <p className="text-sm text-muted-foreground">Manage accounts, roles and permissions.</p>
-          </div>
+          <Button onClick={() => setCreateOpen(true)} className="bg-violet-600 hover:bg-violet-700">
+            <UserPlus className="mr-1.5 h-4 w-4" /> Add User
+          </Button>
           <RefreshControl
             intervalMs={autoRefresh.intervalMs}
             onIntervalChange={autoRefresh.updateInterval}
@@ -102,9 +105,6 @@ export function UsersView({ currentUser }: { currentUser: SessionUser }) {
             isEnabled={autoRefresh.isEnabled}
           />
         </div>
-        <Button onClick={() => setCreateOpen(true)} className="bg-violet-600 hover:bg-violet-700">
-          <UserPlus className="mr-1.5 h-4 w-4" /> Add User
-        </Button>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
@@ -319,22 +319,16 @@ function CreateUserDialog({ open, onOpenChange, supervisors }: {
               <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+60..." />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label>Role</Label>
-              <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="GUARD">Security Guard</SelectItem>
-                  <SelectItem value="SUPERVISOR">Supervisor</SelectItem>
-                  <SelectItem value="ADMIN">Administrator</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label>License Number</Label>
-              <Input value={form.licenseNumber ?? ''} onChange={(e) => setForm({ ...form, licenseNumber: e.target.value })} placeholder="PSG-..." />
-            </div>
+          <div className="space-y-1.5">
+            <Label>Role</Label>
+            <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="GUARD">Security Guard</SelectItem>
+                <SelectItem value="SUPERVISOR">Supervisor</SelectItem>
+                <SelectItem value="ADMIN">Administrator</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-1.5">
             <Label>Avatar Color</Label>

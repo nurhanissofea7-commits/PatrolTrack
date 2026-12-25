@@ -16,7 +16,7 @@ import {
 import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
 } from '@/components/ui/alert-dialog'
-import { MapPinned, Clock, Ruler, ArrowRight, Plus, Pencil, Trash2, QrCode, MapPin, Crosshair, Search, X, CheckCircle2, Navigation, AlertCircle, Settings2 } from 'lucide-react'
+import { MapPinned, Ruler, Plus, Pencil, Trash2, QrCode, MapPin, Crosshair, Search, CheckCircle2, AlertCircle, Settings2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { QRCodeSVG } from 'qrcode.react'
@@ -25,19 +25,6 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import type { PatrolRoute, Checkpoint, SessionUser } from '@/lib/types'
-
-// UiTM Arau reference locations
-const UITM_ARAU_LOCATIONS = [
-  { name: 'STAR Complex', lat: 6.452373, lng: 100.279730 },
-  { name: 'Sport Complex', lat: 6.452129, lng: 100.275342 },
-  { name: 'Library', lat: 6.450149, lng: 100.277632 },
-  { name: 'Main Hall', lat: 6.449253, lng: 100.277265 },
-  { name: 'Student Lounge', lat: 6.449103, lng: 100.280346 },
-  { name: 'Main Gate', lat: 6.445044, lng: 100.274549 },
-  { name: 'Girls College', lat: 6.449386, lng: 100.283980 },
-  { name: 'Boys College', lat: 6.449080, lng: 100.281709 },
-  { name: 'Rumah', lat: 4.823931442206705, lng: 100.7286876373423 },
-]
 
 export function CheckpointsView({ currentUser }: { currentUser: SessionUser }) {
   const qc = useQueryClient()
@@ -109,7 +96,6 @@ export function CheckpointsView({ currentUser }: { currentUser: SessionUser }) {
       toast.success('Checkpoint created')
       qc.invalidateQueries({ queryKey: ['routes'] })
       setShowAddCheckpoint(false)
-      setShowAddStandaloneCheckpoint(false)
     },
     onError: (e: Error) => toast.error(e.message),
   })
@@ -161,11 +147,23 @@ export function CheckpointsView({ currentUser }: { currentUser: SessionUser }) {
   return (
     <div className="space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight">Checkpoints & Routes</h2>
+          <p className="text-sm text-muted-foreground">Manage patrol routes and their checkpoint sequences.</p>
+        </div>
         <div className="flex flex-wrap items-center gap-3">
-          <div>
-            <h2 className="text-xl font-bold tracking-tight">Checkpoints & Routes</h2>
-            <p className="text-sm text-muted-foreground">Manage patrol routes and their checkpoint sequences.</p>
-          </div>
+          {isAdmin && activeTab === 'routes' && (
+            <div className="flex gap-2">
+              <Button onClick={() => setShowAddRoute(true)} variant="outline" size="sm">
+                <Plus className="mr-1.5 h-4 w-4" /> Add Route
+              </Button>
+              {selectedRoute && (
+                <Button onClick={() => setShowAddCheckpoint(true)} size="sm" className="bg-violet-600 hover:bg-violet-700">
+                  <Plus className="mr-1.5 h-4 w-4" /> Add Checkpoint
+                </Button>
+              )}
+            </div>
+          )}
           <RefreshControl
             intervalMs={autoRefresh.intervalMs}
             onIntervalChange={autoRefresh.updateInterval}
@@ -176,18 +174,6 @@ export function CheckpointsView({ currentUser }: { currentUser: SessionUser }) {
             isEnabled={autoRefresh.isEnabled}
           />
         </div>
-        {isAdmin && (
-          <div className="flex gap-2">
-            <Button onClick={() => setShowAddRoute(true)} variant="outline" size="sm">
-              <Plus className="mr-1.5 h-4 w-4" /> Add Route
-            </Button>
-            {selectedRoute && (
-              <Button onClick={() => setShowAddCheckpoint(true)} size="sm" className="bg-violet-600 hover:bg-violet-700">
-                <Plus className="mr-1.5 h-4 w-4" /> Add Checkpoint
-              </Button>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Tab navigation */}
@@ -272,7 +258,7 @@ export function CheckpointsView({ currentUser }: { currentUser: SessionUser }) {
           {/* Selected route detail */}
           {selectedRoute && (
             <div className="space-y-4 lg:col-span-2">
-              <SectionCard title={selectedRoute.name} description={selectedRoute.description ?? selectedRoute.location}>
+              <SectionCard title={selectedRoute.name} description={selectedRoute.description ?? ''}>
                 <div className="grid gap-3 sm:grid-cols-1">
                   <InfoTile icon={MapPinned} label="Checkpoints" value={String(selectedRoute.checkpointCount)} />
                 </div>
@@ -773,7 +759,6 @@ function AddCheckpointStandaloneDialog({ open, onOpenChange, routes, nextSequenc
             <CheckpointFormFields
               initial={vals}
               onChange={setVals}
-              routeName={selectedRoute?.name}
             />
           </div>
         )}
@@ -852,33 +837,22 @@ function CheckpointFormDialog({ open, onOpenChange, title, description, submitLa
 }
 
 // ─── Checkpoint Form Fields (shared between Add + Edit + Standalone) ────────
-function CheckpointFormFields({ initial, onChange, routeName }: {
+function CheckpointFormFields({ initial, onChange }: {
   initial: { code: string; name: string; description: string; lat: string; lng: string; radiusM: string; expectedWindowMin?: string }
   onChange: (vals: { code: string; name: string; description: string; lat: string; lng: string; radiusM: string; expectedWindowMin?: string }) => void
-  routeName?: string
 }) {
-  const [refLocation, setRefLocation] = React.useState('')
   const [gpsLoading, setGpsLoading] = React.useState(false)
+  const [gpsError, setGpsError] = React.useState<string | null>(null)
 
   const update = (patch: Partial<typeof initial>) => onChange({ ...initial, ...patch })
 
-  const applyRefLocation = (locName: string) => {
-    setRefLocation(locName)
-    const loc = UITM_ARAU_LOCATIONS.find((l) => l.name === locName)
-    if (loc) {
-      const patch: Partial<typeof initial> = {
-        lat: String(loc.lat),
-        lng: String(loc.lng),
-      }
-      if (!initial.name || initial.name === routeName) patch.name = locName
-      update(patch)
-    }
-  }
-
+  // "Use My Current Location" — requests permission, retrieves the
+  // administrator's device GPS coordinates and auto-fills the fields.
   const useCurrentLocation = () => {
     setGpsLoading(true)
+    setGpsError(null)
     if (!navigator.geolocation) {
-      toast.error('Geolocation not available on this device')
+      setGpsError('Geolocation is not available on this device. Please enter coordinates manually.')
       setGpsLoading(false)
       return
     }
@@ -892,7 +866,7 @@ function CheckpointFormFields({ initial, onChange, routeName }: {
         setGpsLoading(false)
       },
       () => {
-        toast.error('Could not get your location. Please enter coordinates manually.')
+        setGpsError('Location permission denied or GPS unavailable. Please enter coordinates manually.')
         setGpsLoading(false)
       },
       { enableHighAccuracy: true, timeout: 10000 }
@@ -928,30 +902,19 @@ function CheckpointFormFields({ initial, onChange, routeName }: {
       <div className="glass rounded-xl border border-violet-500/20 bg-violet-500/5 p-3 space-y-3">
         <p className="text-[10px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">GPS Location Configuration</p>
 
-        {/* Reference location selector */}
-        <div className="space-y-1.5">
-          <Label className="text-xs">UiTM Arau Reference Location</Label>
-          <Select value={refLocation} onValueChange={applyRefLocation}>
-            <SelectTrigger className="glass"><SelectValue placeholder="Select a building to auto-fill coordinates" /></SelectTrigger>
-            <SelectContent>
-              {UITM_ARAU_LOCATIONS.map((loc) => (
-                <SelectItem key={loc.name} value={loc.name}>{loc.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* Lat / Lng inputs */}
+        {/* Manual coordinates */}
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1">
             <Label className="text-xs">Latitude</Label>
-            <Input value={initial.lat} onChange={(e) => update({ lat: e.target.value })} className={cn('glass', initial.lat && !validLat && 'border-rose-500')} placeholder="6.449386" />
-            {initial.lat && !validLat && <p className="text-[9px] text-rose-600">Must be -90 to 90</p>}
+            <Input value={initial.lat} onChange={(e) => update({ lat: e.target.value })} className={cn('glass', initial.lat && !validLat && 'border-rose-500')} placeholder="e.g. 6.452373" />
+            {initial.lat && !validLat && <p className="text-[9px] text-rose-600">Must be between -90 and 90</p>}
+            {!initial.lat && <p className="text-[9px] text-muted-foreground/70">Required</p>}
           </div>
           <div className="space-y-1">
             <Label className="text-xs">Longitude</Label>
-            <Input value={initial.lng} onChange={(e) => update({ lng: e.target.value })} className={cn('glass', initial.lng && !validLng && 'border-rose-500')} placeholder="100.283980" />
-            {initial.lng && !validLng && <p className="text-[9px] text-rose-600">Must be -180 to 180</p>}
+            <Input value={initial.lng} onChange={(e) => update({ lng: e.target.value })} className={cn('glass', initial.lng && !validLng && 'border-rose-500')} placeholder="e.g. 100.279730" />
+            {initial.lng && !validLng && <p className="text-[9px] text-rose-600">Must be between -180 and 180</p>}
+            {!initial.lng && <p className="text-[9px] text-muted-foreground/70">Required</p>}
           </div>
         </div>
 
@@ -959,7 +922,8 @@ function CheckpointFormFields({ initial, onChange, routeName }: {
         <div className="space-y-1">
           <Label className="text-xs">Allowed Verification Radius (meters)</Label>
           <Input type="number" value={initial.radiusM} onChange={(e) => update({ radiusM: e.target.value })} className={cn('glass w-24', initial.radiusM && !validRadius && 'border-rose-500')} />
-          <p className="text-[9px] text-muted-foreground/70">Guards within this radius of the checkpoint can verify.</p>
+          {initial.radiusM && !validRadius && <p className="text-[9px] text-rose-600">Must be a positive number</p>}
+          <p className="text-[9px] text-muted-foreground/70">Guards within this radius of the checkpoint can verify. Default: 20 metres.</p>
         </div>
 
         {/* Use Current Location button */}
@@ -970,11 +934,12 @@ function CheckpointFormFields({ initial, onChange, routeName }: {
             <><Crosshair className="mr-1.5 h-3.5 w-3.5" /> Use My Current Location</>
           )}
         </Button>
+        {gpsError && <p className="text-[9px] text-rose-600">{gpsError}</p>}
 
         {/* Location summary */}
         {validLat && validLng && (
           <div className="rounded-lg bg-white/5 px-2.5 py-1.5 text-[10px] text-muted-foreground">
-            <p className="flex items-center gap-1"><MapPin className="h-3 w-3 text-violet-500" /> {latNum.toFixed(4)}, {lngNum.toFixed(4)}</p>
+            <p className="flex items-center gap-1"><MapPin className="h-3 w-3 text-violet-500" /> {latNum.toFixed(6)}, {lngNum.toFixed(6)}</p>
             <p className="mt-0.5">Radius: {radiusNum}m · Guards within {radiusNum}m can verify</p>
           </div>
         )}

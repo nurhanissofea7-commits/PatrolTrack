@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/firebase'
 import { getCurrentUser } from '@/lib/auth'
+import { getOpenAttendance, getActiveBreak } from '@/lib/attendance'
 
 // POST /api/emergency/resolve — resolve an active SOS emergency
 export async function POST(req: NextRequest) {
@@ -29,9 +30,11 @@ export async function POST(req: NextRequest) {
     })
   }
 
-  // Check if the guard has an active patrol session — if so, set status to ON_PATROL, otherwise ON_DUTY
-  const activeSessions = await db.patrolSession.findMany({ guardId, status: 'ACTIVE' })
-  const newStatus = activeSessions.length > 0 ? 'ON_PATROL' : 'ON_DUTY'
+  // Restore the guard's DUTY status from attendance data (login state is
+  // never used): On Duty if an open attendance session exists, else Off Duty.
+  const openAttendance = await getOpenAttendance(guardId)
+  const activeBreak = openAttendance ? await getActiveBreak(guardId) : null
+  const newStatus = activeBreak ? 'ON_BREAK' : openAttendance ? 'ON_DUTY' : 'OFF_DUTY'
 
   await db.guard.update(guardId, { status: newStatus })
 

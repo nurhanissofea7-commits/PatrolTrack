@@ -2,6 +2,9 @@
 
 export type Role = 'ADMIN' | 'SUPERVISOR' | 'GUARD'
 export type GuardStatus = 'ON_PATROL' | 'ON_DUTY' | 'OFF_DUTY' | 'BREAK' | 'EMERGENCY' | 'DELAYED' | 'OFFLINE'
+export type DutyStatus = 'ON_DUTY' | 'OFF_DUTY' | 'ON_BREAK' | 'ON_LEAVE' | 'EMERGENCY'
+export type PatrolActivityStatus = 'ON_PATROL' | 'COMPLETED' | 'NOT_ON_PATROL'
+export type AttendanceIndicator = 'PRESENT' | 'LATE' | 'NOT_CLOCKED_IN' | 'INCOMPLETE'
 export type PatrolStatus = 'ACTIVE' | 'COMPLETED' | 'COMPLETED_WITH_ISSUES' | 'INCOMPLETE' | 'ABORTED'
 export type TimingStatus = 'EARLY' | 'ON_TIME' | 'LATE' | 'MISSED'
 export type VerificationStatus = 'VERIFIED' | 'REJECTED' | 'FLAGGED' | 'MISSED'
@@ -27,6 +30,14 @@ export interface Guard {
   rank: string
   shift: string
   status: string
+  dutyStatus?: DutyStatus
+  patrolStatus?: PatrolActivityStatus
+  workShift?: { id: string; name: string; startTime: string; endTime: string } | null
+  clockInAt?: string | null
+  clockOutAt?: string | null
+  attendanceIndicator?: AttendanceIndicator
+  lateMinutes?: number
+  onBreakSince?: string | null
   isOnline: boolean
   rating: number
   supervisor: { id: string; name: string } | null
@@ -41,6 +52,91 @@ export interface Guard {
   userStatus: string
 }
 
+// ─── Attendance & Duty Management ────────────────────────────────────────────
+
+export interface WorkShift {
+  id: string
+  name: string
+  startTime: string
+  endTime: string
+  days: string
+  isOvernight?: boolean
+  assignedGuards?: number
+}
+
+export interface AttendanceBreakInfo {
+  id: string
+  breakStartAt: string
+  breakEndAt: string | null
+  breakDurationMinutes: number | null
+}
+
+export interface AttendanceRecord {
+  id: string
+  guardId: string
+  guardName: string
+  employeeId: string | null
+  shiftId: string | null
+  shiftName: string
+  shiftStartTime: string | null
+  shiftEndTime: string | null
+  attendanceDate: string
+  clockInAt: string
+  clockOutAt: string | null
+  status: string
+  attendanceStatus: string
+  lateMinutes: number
+  dutyStatus: string
+  totalWorkingMinutes: number | null
+  totalBreakMinutes: number
+  openOverdue?: boolean
+  breaks: AttendanceBreakInfo[]
+}
+
+export interface GuardAttendanceMe {
+  dutyStatus: DutyStatus
+  patrolStatus: PatrolActivityStatus
+  shiftInfo: {
+    id: string; name: string; startTime: string; endTime: string
+    isOvernight: boolean; todayStart: string | null; todayEnd: string | null; appliesToday: boolean
+  } | null
+  today: {
+    id: string; clockInAt: string; clockOutAt: string | null
+    attendanceStatus: string; lateMinutes: number; totalBreakMinutes: number
+  } | null
+  activeBreak: { breakStartAt: string } | null
+  activeLeave: { startDate: string; endDate: string; reason: string | null } | null
+  history: {
+    id: string; attendanceDate: string; shiftName: string
+    clockInAt: string; clockOutAt: string | null
+    attendanceStatus: string; lateMinutes: number
+    totalWorkingMinutes: number | null; totalBreakMinutes: number
+    openOverdue?: boolean
+  }[]
+}
+
+export interface AttendanceSummary {
+  totalGuards: number
+  onDuty: number
+  onBreak: number
+  offDuty: number
+  onPatrol: number
+  lateToday: number
+  missingToday: string[]
+  openOverdue: { guardName: string; shiftName: string }[]
+}
+
+export interface LeaveRecord {
+  id: string
+  guardId: string
+  guardName: string
+  startDate: string
+  endDate: string
+  reason: string | null
+  status: string
+  active: boolean
+}
+
 export interface Checkpoint {
   id: string
   code: string
@@ -48,12 +144,25 @@ export interface Checkpoint {
   routeId: string
   routeName?: string
   location?: string | null
+  locationId?: string | null
   lat: number
   lng: number
   radiusM: number
   sequence: number
   expectedWindowMin: number
   description?: string | null
+}
+
+// Saved reference location (e.g. UiTM Arau buildings) — stored in the
+// `locations` Firestore collection, managed via the Checkpoints page.
+export interface ReferenceLocation {
+  id: string
+  name: string
+  description?: string | null
+  lat: number
+  lng: number
+  createdAt?: string | null
+  updatedAt?: string | null
 }
 
 export interface PatrolRoute {

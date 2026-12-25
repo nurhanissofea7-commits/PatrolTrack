@@ -4,7 +4,19 @@ import { db } from '@/lib/firebase'
 // Supervisor dashboard overview stats
 export async function GET() {
   const guards = await db.guard.findAll()
-  const onDuty = guards.filter((g) => g.isOnline && g.status !== 'OFF_DUTY').length
+
+  // Duty counts come from ATTENDANCE data (clock-in/out), never from login
+  // state — being logged in does not mean being on duty.
+  const openAttendanceByGuard = new Set<string>()
+  const onBreakGuards = new Set<string>()
+  const openRecords = await db.attendanceRecord.findMany({ status: 'OPEN' })
+  for (const r of openRecords) openAttendanceByGuard.add(r.guardId)
+  const openBreaks = await db.attendanceBreak.findAll()
+  for (const b of openBreaks) {
+    if (!b.breakEndAt && openAttendanceByGuard.has(b.guardId)) onBreakGuards.add(b.guardId)
+  }
+  const onDuty = [...openAttendanceByGuard].filter((id) => !onBreakGuards.has(id)).length
+  const onBreak = onBreakGuards.size
 
   // Count guards on patrol based on ACTIVE patrol sessions (not guard status field)
   // This ensures the count matches the Active Patrols list shown on the dashboard
@@ -30,6 +42,7 @@ export async function GET() {
 
   return NextResponse.json({
     guardsOnDuty: onDuty,
+    guardsOnBreak: onBreak,
     guardsOnPatrol: onPatrol,
     totalGuards: guards.length,
     activePatrols,

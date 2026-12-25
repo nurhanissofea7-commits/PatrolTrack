@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/firebase'
 import { getCurrentUser } from '@/lib/auth'
 
-// PATCH - Update checkpoint (admin only)
+// PATCH - Update checkpoint code/name/GPS configuration (admin only)
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser()
   if (!user || user.role !== 'ADMIN') {
@@ -11,19 +11,42 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { id } = await params
   const body = await req.json()
 
-  // Build update object — only include fields that were provided
-  const update: Record<string, unknown> = {
+  await db.checkpoint.update(id, {
     code: body.code,
     name: body.name,
     description: body.description || null,
+  })
+
+  // Persist GPS configuration when provided (coordinates, radius). The update
+  // is an edit of the SAME checkpoint record — no duplicate is created, and
+  // verification always reads the checkpoint record so changes take effect
+  // immediately for new verifications. Historical verification records keep
+  // their own captured coordinates and are never overwritten.
+  const gpsUpdates: Record<string, unknown> = {}
+  if (body.lat !== undefined && body.lat !== null) {
+    const la = typeof body.lat === 'string' ? parseFloat(body.lat) : body.lat
+    if (typeof la !== 'number' || !Number.isFinite(la) || la < -90 || la > 90) {
+      return NextResponse.json({ error: 'Latitude must be a number between -90 and 90.' }, { status: 400 })
+    }
+    gpsUpdates.lat = la
   }
-
-  // GPS coordinates (lat/lng/radiusM) — only update if provided
-  if (body.lat !== undefined && body.lat !== null) update.lat = Number(body.lat)
-  if (body.lng !== undefined && body.lng !== null) update.lng = Number(body.lng)
-  if (body.radiusM !== undefined && body.radiusM !== null) update.radiusM = Number(body.radiusM)
-
-  await db.checkpoint.update(id, update)
+  if (body.lng !== undefined && body.lng !== null) {
+    const lo = typeof body.lng === 'string' ? parseFloat(body.lng) : body.lng
+    if (typeof lo !== 'number' || !Number.isFinite(lo) || lo < -180 || lo > 180) {
+      return NextResponse.json({ error: 'Longitude must be a number between -180 and 180.' }, { status: 400 })
+    }
+    gpsUpdates.lng = lo
+  }
+  if (body.radiusM !== undefined && body.radiusM !== null) {
+    const ra = typeof body.radiusM === 'string' ? parseFloat(body.radiusM) : body.radiusM
+    if (typeof ra !== 'number' || !Number.isFinite(ra) || ra <= 0) {
+      return NextResponse.json({ error: 'Verification radius must be a positive number.' }, { status: 400 })
+    }
+    gpsUpdates.radiusM = ra
+  }
+  if (Object.keys(gpsUpdates).length > 0) {
+    await db.checkpoint.update(id, gpsUpdates)
+  }
 
   await db.auditLog.create({
     data: {
@@ -31,7 +54,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       action: 'CHECKPOINT_UPDATE',
       entity: 'Checkpoint',
       entityId: id,
-      details: `Updated checkpoint: ${body.code} (${body.name})`,
+      details: `Updated checkpoint: ${body.code} (${body.name})${Object.keys(gpsUpdates).length ? ` + GPS config (${Object.keys(gpsUpdates).join(', ')})` : ''}`,
       ip: req.headers.get('x-forwarded-for') || undefined,
     },
   } as any)

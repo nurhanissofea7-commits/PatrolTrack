@@ -389,7 +389,7 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
                 </div>
               </div>
 
-                            <p className="mt-6 text-center text-[10px] text-slate-600">
+              <p className="mt-6 text-center text-[10px] text-slate-600">
                 © 2025 PatrolTrack · Security Guard Patrol System with Real-Time Monitoring
               </p>
             </div>

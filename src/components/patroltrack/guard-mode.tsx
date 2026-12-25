@@ -7,6 +7,7 @@ import { BarcodeVerification } from './barcode-verification'
 import { LiveMap } from './live-map'
 import { GuardAvatar } from './guard-avatar'
 import { StatusBadge, PriorityBadge } from './status-badges'
+import { GuardAttendanceCard, GuardAttendanceHistory } from './attendance-guard'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -23,8 +24,8 @@ import {
 import {
   Home, MapPinned, History, Bell, User as UserIcon, Siren, Camera, CheckCircle2,
   ChevronRight, X, AlertTriangle, Wifi, BatteryMedium, Radio, Clock, ShieldCheck,
-   Navigation, ChevronLeft, Plus, Activity, WifiOff, LogOut, Lock, MapPin, Phone,
-    ScanLine, CheckSquare, FileCheck, ArrowRight,
+  Navigation, ChevronLeft, Plus, Activity, WifiOff, LogOut, Lock, MapPin, Phone,
+  ScanLine, CheckSquare, FileCheck, ArrowRight,
   PackageX, Eye, Flame, CarFront, UserX, Wrench, MoreHorizontal,
   Camera as CameraIcon, Image as ImageIcon, Trash2, ShieldAlert, Send,
 } from 'lucide-react'
@@ -36,33 +37,6 @@ import type { Guard, Checkpoint, PatrolSession, IncidentType, AppNotification } 
 
 type Tab = 'home' | 'patrol' | 'history' | 'notifications' | 'profile'
 
-// UiTM Arau reference locations — used to label SOS alerts with the nearest building
-const UITM_ARAU_LOCATIONS = [
-  { name: 'STAR Complex', lat: 6.452373, lng: 100.279730 },
-  { name: 'Sport Complex', lat: 6.452129, lng: 100.275342 },
-  { name: 'Library', lat: 6.450149, lng: 100.277632 },
-  { name: 'Main Hall', lat: 6.449253, lng: 100.277265 },
-  { name: 'Student Lounge', lat: 6.449103, lng: 100.280346 },
-  { name: 'Main Gate', lat: 6.445044, lng: 100.274549 },
-  { name: 'Girls College', lat: 6.449386, lng: 100.283980 },
-  { name: 'Boys College', lat: 6.449080, lng: 100.281709 },
-]
-
-// Returns the nearest UiTM Arau building name + distance for the given coordinates
-// Uses calcDistance (Haversine) which is defined later in this file
-function getNearestLocation(lat: number, lng: number): { name: string; distance: number } {
-  let nearest = UITM_ARAU_LOCATIONS[0]
-  let minDist = calcDistance(lat, lng, nearest.lat, nearest.lng)
-  for (const loc of UITM_ARAU_LOCATIONS) {
-    const d = calcDistance(lat, lng, loc.lat, loc.lng)
-    if (d < minDist) {
-      minDist = d
-      nearest = loc
-    }
-  }
-  return { name: nearest.name, distance: Math.round(minDist) }
-}
-
 const SAFETY_CHECKLIST = [
   { q: 'Is the area clear of obstructions?', critical: true, issueOn: 'NO' as const, category: 'Obstruction' },
   { q: 'Is the emergency exit accessible?', critical: true, issueOn: 'NO' as const, category: 'Emergency Exit' },
@@ -72,10 +46,65 @@ const SAFETY_CHECKLIST = [
   { q: 'Are there any safety hazards?', critical: true, issueOn: 'YES' as const, category: 'Safety Hazard' },
 ]
 
+// ─── Nearest-location labelling for SOS alerts ─────────────────────────────
+// SOS alerts are labelled with the nearest CHECKPOINT from the database —
+// each checkpoint carries its own GPS coordinates (managed via the Checkpoints
+// page). This module-level cache is synced from /api/checkpoints, so when an
+// admin adds or moves a checkpoint, SOS labels use it automatically after
+// the next sync. Nothing is hardcoded: if no checkpoint has coordinates yet,
+// the label falls back to the raw GPS coordinates.
+let cachedCheckpointLocations: { name: string; lat: number; lng: number }[] = []
+
+function setCachedCheckpointLocations(list: { name: string; lat: number; lng: number }[]) {
+  cachedCheckpointLocations = (list || []).filter(
+    (l) => Number.isFinite(l.lat) && Number.isFinite(l.lng)
+  )
+}
+
+// Keeps the nearest-checkpoint cache in sync with the database.
+function useCheckpointLocationsSync() {
+  const { data } = useQuery({ queryKey: ['checkpoints'], queryFn: () => api.checkpoints(), staleTime: 60000 })
+  React.useEffect(() => {
+    if (data?.checkpoints) setCachedCheckpointLocations(data.checkpoints)
+  }, [data])
+}
+
+// Returns the nearest checkpoint name + distance for the given coordinates.
+// Uses calcDistance (Haversine) which is defined later in this file.
+// Returns null when no checkpoint has GPS coordinates configured yet.
+function getNearestLocation(lat: number, lng: number): { name: string; distance: number } | null {
+  if (cachedCheckpointLocations.length === 0) return null
+  let nearest = cachedCheckpointLocations[0]
+  let minDist = calcDistance(lat, lng, nearest.lat, nearest.lng)
+  for (const loc of cachedCheckpointLocations) {
+    const d = calcDistance(lat, lng, loc.lat, loc.lng)
+    if (d < minDist) {
+      minDist = d
+      nearest = loc
+    }
+  }
+  return { name: nearest.name, distance: Math.round(minDist) }
+}
+
+// Builds the SOS location label: nearest checkpoint when available,
+// otherwise the raw GPS coordinates. Never hardcoded.
+function buildLocationLabel(lat: number, lng: number): string {
+  const nearest = getNearestLocation(lat, lng)
+  if (nearest) return `${nearest.name} (~${nearest.distance}m)`
+  return `GPS ${lat.toFixed(6)}, ${lng.toFixed(6)}`
+}
+
 export function GuardMode({ onClose, onSignOut, onSOS, initialGuardId }: { onClose?: () => void; onSignOut?: () => void; onSOS?: (data: { guardId: string; guardName: string; lat: number; lng: number; accuracy: number; locationLabel?: string; message?: string }) => void; initialGuardId?: string | null }) {
   const [tab, setTab] = React.useState<Tab>('home')
   const [guardId, setGuardId] = React.useState<string | null>(initialGuardId ?? null)
   const qc = useQueryClient()
+
+  // Simulator mode = supervisor/admin previewing the guard app (no real guard
+  // session). Attendance actions are only enabled for real guard accounts.
+  const simulated = !initialGuardId
+
+  // Sync checkpoint locations from the database (used for SOS nearest-checkpoint labels)
+  useCheckpointLocationsSync()
 
   const { data: guardsData } = useQuery({ queryKey: ['guards'], queryFn: api.guards })
   const guards = guardsData?.guards ?? []
@@ -136,7 +165,7 @@ export function GuardMode({ onClose, onSignOut, onSOS, initialGuardId }: { onClo
         {/* Notch (desktop only) */}
         <div className="absolute left-1/2 top-0 z-30 hidden h-6 w-32 -translate-x-1/2 rounded-b-2xl bg-slate-800 sm:block" />
 
-                {/* Status bar — hidden on mobile (phone's real status bar is visible), shown on desktop preview */}
+        {/* Status bar — hidden on mobile (phone's real status bar is visible), shown on desktop preview */}
         <div className="hidden sm:block">
           <PhoneStatusBar guard={guard} />
         </div>
@@ -165,9 +194,10 @@ export function GuardMode({ onClose, onSignOut, onSOS, initialGuardId }: { onClo
         <div className="relative flex-1 overflow-hidden">
           <ScrollArea className="h-full">
             <div className="p-4 pb-24">
-                            {tab === 'home' && guard && (
+              {tab === 'home' && guard && (
                 <GuardHome
                   guard={guard}
+                  simulated={simulated}
                   activeSession={activeSession}
                   fullSession={fullSession}
                   mySchedules={mySchedules}
@@ -188,7 +218,9 @@ export function GuardMode({ onClose, onSignOut, onSOS, initialGuardId }: { onClo
                   onSessionChanged={() => { refetchSession(); qc.invalidateQueries({ queryKey: ['patrols'] }) }}
                 />
               )}
-              {tab === 'history' && <GuardHistory sessions={history} />}
+              {tab === 'history' && guard && (
+                <GuardHistoryTabs guardId={guard.id} sessions={history} simulated={simulated} />
+              )}
               {tab === 'notifications' && <GuardNotifications notifications={notifications} />}
               {tab === 'profile' && guard && <GuardProfile guard={guard} onSignOut={onSignOut} />}
             </div>
@@ -196,7 +228,7 @@ export function GuardMode({ onClose, onSignOut, onSOS, initialGuardId }: { onClo
         </div>
 
         {/* Bottom nav */}
-                <nav className="glass flex items-center justify-around border-t border-white/10 dark:border-white/5 bg-slate-900/80 px-2 py-1.5 backdrop-blur-xl">
+        <nav className="glass flex items-center justify-around border-t border-white/10 dark:border-white/5 bg-slate-900/80 px-2 py-1.5 backdrop-blur-xl">
           <NavBtn icon={Home} label="Home" active={tab === 'home'} onClick={() => setTab('home')} />
           <NavBtn icon={MapPinned} label="Patrol" active={tab === 'patrol'} onClick={() => setTab('patrol')} badge={activeSession ? 'active' : undefined} />
           <NavBtn icon={History} label="History" active={tab === 'history'} onClick={() => setTab('history')} />
@@ -240,6 +272,9 @@ function PhoneStatusBar({ guard }: { guard: Guard | null }) {
 }
 
 // ─── Emergency Banner with auto-timeout ─────────────────────────────────────
+// Shows the emergency alert with a 5-minute countdown. After 5 minutes OR when
+// the guard clicks "I'm Safe", it calls the resolve API to clear the emergency
+// status and restore the guard's normal status.
 const EMERGENCY_TIMEOUT_SECONDS = 300 // 5 minutes
 
 function EmergencyBanner({ guardId, guardName }: { guardId: string; guardName: string }) {
@@ -279,7 +314,7 @@ function EmergencyBanner({ guardId, guardName }: { guardId: string; guardName: s
   const mins = Math.floor(secondsLeft / 60)
   const secs = secondsLeft % 60
   const timeStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
-  const isUrgent = secondsLeft <= 60
+  const isUrgent = secondsLeft <= 60 // last minute — blink faster
 
   return (
     <div className={cn(
@@ -328,8 +363,9 @@ function NavBtn({ icon: Icon, label, active, onClick, badge }: {
 }
 
 // ─── Home screen ────────────────────────────────────────────────────────────
-function GuardHome({ guard, activeSession, fullSession, mySchedules, notifications, history, onStartPatrol, onNavigate, onSOS }: {
+function GuardHome({ guard, simulated, activeSession, fullSession, mySchedules, notifications, history, onStartPatrol, onNavigate, onSOS }: {
   guard: Guard
+  simulated: boolean
   activeSession: PatrolSession | null
   fullSession: any
   mySchedules: any[]
@@ -402,8 +438,8 @@ function GuardHome({ guard, activeSession, fullSession, mySchedules, notificatio
       )}
 
       {/* ─── Header ──────────────────────────────────────────── */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-end sm:justify-between">
+        <div className="hidden items-center gap-2 sm:flex">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-violet-600 shadow-lg shadow-violet-500/30">
             <ShieldCheck className="h-4 w-4 text-white" strokeWidth={2.5} />
           </div>
@@ -443,6 +479,9 @@ function GuardHome({ guard, activeSession, fullSession, mySchedules, notificatio
         </div>
       </div>
 
+      {/* ─── Attendance (Clock In / Out / Break) ───────────── */}
+      <GuardAttendanceCard guardId={guard.id} simulated={simulated} />
+
       {/* ─── Current Patrol Card (most prominent) ────────────── */}
       {activeSession ? (
         <button
@@ -458,7 +497,6 @@ function GuardHome({ guard, activeSession, fullSession, mySchedules, notificatio
           </div>
           <p className="mt-2 text-lg font-bold text-foreground">{activeSession.routeName}</p>
           <p className="text-xs text-muted-foreground">Started {safeDistanceToNow(activeSession.startedAt)}</p>
-
           {/* Progress */}
           <div className="mt-3">
             <div className="mb-1.5 flex items-center justify-between text-xs">
@@ -732,7 +770,7 @@ function GuardPatrol({ guard, activeSession, fullSession, mySchedules, onSession
         <Button variant="outline" onClick={() => setShowIncident(true)} className="w-full">
           <AlertTriangle className="mr-1.5 h-4 w-4" /> Report Incident
         </Button>
-                <IncidentSheet open={showIncident} onOpenChange={setShowIncident} guardId={guard.id} sessionId={null} guardName={guard.name} />
+        <IncidentSheet open={showIncident} onOpenChange={setShowIncident} guardId={guard.id} sessionId={null} guardName={guard.name} />
       </div>
     )
   }
@@ -901,8 +939,8 @@ function GuardPatrol({ guard, activeSession, fullSession, mySchedules, onSession
         </Button>
       </div>
 
-      {/* ─── Capture sheet (barcode → photo → checklist → submit) ─── */}
-            <CheckpointCaptureSheet
+      {/* ─── Capture sheet (barcode → photo → checklist → review → submit) ─── */}
+      <CheckpointCaptureSheet
         open={!!capturing}
         onOpenChange={(o) => !o && setCapturing(null)}
         checkpoint={checkpoints.find((c) => c.id === capturing) ?? null}
@@ -926,7 +964,7 @@ function GuardPatrol({ guard, activeSession, fullSession, mySchedules, onSession
       />
 
       {/* ─── Incident sheet ────────────────────────────────────── */}
-            <IncidentSheet open={showIncident} onOpenChange={setShowIncident} guardId={guard.id} sessionId={activeSession.id} guardName={guard.name} patrolName={activeSession.routeName} />
+      <IncidentSheet open={showIncident} onOpenChange={setShowIncident} guardId={guard.id} sessionId={activeSession.id} guardName={guard.name} patrolName={activeSession.routeName} />
     </div>
   )
 }
@@ -1056,6 +1094,7 @@ function CheckpointDetailSheet({ checkpoint, open, onOpenChange }: {
   )
 }
 
+
 // ─── SOS Button ─────────────────────────────────────────────────────────────
 function SOSButton({ guard, onSOS }: { guard: Guard; onSOS?: (data: { guardId: string; guardName: string; lat: number; lng: number; accuracy: number; locationLabel?: string; message?: string }) => void }) {
   const qc = useQueryClient()
@@ -1067,9 +1106,9 @@ function SOSButton({ guard, onSOS }: { guard: Guard; onSOS?: (data: { guardId: s
   const activate = useMutation({
     mutationFn: async () => {
       const pos = await getPosition()
-      // Determine the nearest UiTM Arau building from the guard's actual GPS coordinates
-      const nearest = getNearestLocation(pos.lat, pos.lng)
-      const locationLabel = `${nearest.name} (~${nearest.distance}m)`
+      // Label the SOS with the nearest database checkpoint (falls back to raw GPS
+      // coordinates when no checkpoint has coordinates configured)
+      const locationLabel = buildLocationLabel(pos.lat, pos.lng)
       return api.activateSOS({ ...pos, guardId: guard.id, locationLabel, message: `SOS activated by ${guard.name}` })
     },
     onSuccess: (data: any) => {
@@ -1080,16 +1119,15 @@ function SOSButton({ guard, onSOS }: { guard: Guard; onSOS?: (data: { guardId: s
       qc.invalidateQueries({ queryKey: ['dashboard'] })
       // Trigger real-time SOS alert via Socket.IO
       if (onSOS) {
-        const alertLat = data?.alert?.lat ?? guard.currentLat ?? 6.449386
-        const alertLng = data?.alert?.lng ?? guard.currentLng ?? 100.283980
-        const nearest = getNearestLocation(alertLat, alertLng)
+        const alertLat = data?.alert?.lat ?? guard.currentLat ?? 0
+        const alertLng = data?.alert?.lng ?? guard.currentLng ?? 0
         onSOS({
           guardId: guard.id,
           guardName: guard.name,
           lat: alertLat,
           lng: alertLng,
           accuracy: data?.alert?.accuracy ?? guard.currentAccuracy ?? 6,
-          locationLabel: `${nearest.name} (~${nearest.distance}m)`,
+          locationLabel: buildLocationLabel(alertLat, alertLng),
           message: `SOS activated by ${guard.name}`,
         })
       }
@@ -1157,7 +1195,6 @@ function SOSButton({ guard, onSOS }: { guard: Guard; onSOS?: (data: { guardId: s
   )
 }
 
-// ─── Checkpoint capture sheet (guided multi-step verification) ────────────────
 // ─── Haversine distance calculation (meters) ─────────────────────────────────
 function calcDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371000
@@ -1258,6 +1295,8 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
 
   // GPS validation
   const cpRadius = checkpoint?.radiusM ?? 20
+  const cpLat = checkpoint?.lat ?? 3.139
+  const cpLng = checkpoint?.lng ?? 101.6869
   const gpsValidation: 'within' | 'outside' | 'poor_accuracy' | null = gpsLocation && gpsDistance != null
     ? gpsDistance <= cpRadius
       ? gpsLocation.accuracy <= 50 ? 'within' : 'poor_accuracy'
@@ -1341,6 +1380,7 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
               <div className="glass rounded-xl border border-white/10 bg-white/5 p-3 space-y-2">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">Location Verification</p>
 
+                {/* GPS Status */}
                 {gpsStatus === 'acquiring' && (
                   <div className="flex items-center gap-2 text-xs text-violet-500">
                     <div className="h-3 w-3 animate-spin rounded-full border-2 border-violet-500/30 border-t-violet-500" />
@@ -1351,18 +1391,34 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
                 {gpsStatus === 'acquired' && gpsLocation && (
                   <>
                     <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div><p className="text-muted-foreground/70">Latitude</p><p className="font-semibold text-foreground">{gpsLocation.lat.toFixed(6)}</p></div>
-                      <div><p className="text-muted-foreground/70">Longitude</p><p className="font-semibold text-foreground">{gpsLocation.lng.toFixed(6)}</p></div>
-                      <div><p className="text-muted-foreground/70">GPS Accuracy</p><p className="font-semibold text-foreground">±{gpsLocation.accuracy.toFixed(1)}m</p></div>
-                      <div><p className="text-muted-foreground/70">Distance to CP</p><p className="font-semibold text-foreground">{gpsDistance}m</p></div>
+                      <div>
+                        <p className="text-muted-foreground/70">Latitude</p>
+                        <p className="font-semibold text-foreground">{gpsLocation.lat.toFixed(6)}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground/70">Longitude</p>
+                                                <p className="font-semibold text-foreground">{gpsLocation.lng.toFixed(6)}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground/70">GPS Accuracy</p>
+                        <p className="font-semibold text-foreground">±{gpsLocation.accuracy.toFixed(1)}m</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground/70">Distance to CP</p>
+                        <p className="font-semibold text-foreground">{gpsDistance}m</p>
+                      </div>
                     </div>
                     <div className="flex items-center justify-between text-[10px]">
                       <span className="text-muted-foreground/70">Allowed Radius: {cpRadius}m</span>
-                      <span className={cn('rounded-full px-2 py-0.5 font-bold',
+                      <span className={cn(
+                        'rounded-full px-2 py-0.5 font-bold',
                         gpsValidation === 'within' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' :
                         gpsValidation === 'outside' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' :
-                        'bg-rose-500/15 text-rose-600 dark:text-rose-400')}>
-                        {gpsValidation === 'within' ? '✓ Within Radius' : gpsValidation === 'outside' ? '⚠ Outside Radius' : '⚠ Poor Accuracy'}
+                        'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                      )}>
+                        {gpsValidation === 'within' ? '✓ Within Radius' :
+                         gpsValidation === 'outside' ? '⚠ Outside Radius' :
+                         '⚠ Poor Accuracy'}
                       </span>
                     </div>
                     {gpsValidation === 'outside' && (
@@ -1375,35 +1431,53 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
                         GPS accuracy is ±{gpsLocation.accuracy.toFixed(0)}m. Please retry for a more accurate reading.
                       </p>
                     )}
-                    <button onClick={getGpsLocation} className="text-[10px] text-violet-500 hover:underline">↻ Retry GPS</button>
+                    <button onClick={getGpsLocation} className="text-[10px] text-violet-500 hover:underline">
+                      ↻ Retry GPS
+                    </button>
                   </>
                 )}
 
                 {gpsStatus === 'denied' && (
                   <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-xs text-rose-500"><AlertTriangle className="h-4 w-4" /><span>Location permission denied</span></div>
+                    <div className="flex items-center gap-2 text-xs text-rose-500">
+                      <AlertTriangle className="h-4 w-4" />
+                      <span>Location permission denied</span>
+                    </div>
                     <p className="text-[10px] text-muted-foreground">Location access is required for checkpoint verification. Please enable location in your browser settings.</p>
-                    <button onClick={getGpsLocation} className="rounded-lg bg-violet-600 px-3 py-1.5 text-[10px] font-bold text-white">Retry Location</button>
+                    <button onClick={getGpsLocation} className="rounded-lg bg-violet-600 px-3 py-1.5 text-[10px] font-bold text-white">
+                      Retry Location
+                    </button>
                   </div>
                 )}
 
                 {gpsStatus === 'unavailable' && (
                   <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-xs text-rose-500"><AlertTriangle className="h-4 w-4" /><span>Location unavailable</span></div>
+                    <div className="flex items-center gap-2 text-xs text-rose-500">
+                      <AlertTriangle className="h-4 w-4" />
+                      <span>Location unavailable</span>
+                    </div>
                     <p className="text-[10px] text-muted-foreground">GPS could not be retrieved. Please ensure location services are enabled.</p>
-                    <button onClick={getGpsLocation} className="rounded-lg bg-violet-600 px-3 py-1.5 text-[10px] font-bold text-white">Retry Location</button>
+                    <button onClick={getGpsLocation} className="rounded-lg bg-violet-600 px-3 py-1.5 text-[10px] font-bold text-white">
+                      Retry Location
+                    </button>
                   </div>
                 )}
               </div>
 
               {/* Info notice */}
               <div className="glass rounded-lg border border-white/10 bg-white/5 p-2.5 text-[11px] text-muted-foreground">
-                <p className="flex items-center gap-1.5 font-medium text-foreground"><ShieldCheck className="h-3.5 w-3.5 text-violet-500" /> GPS + Photo Verification</p>
+                <p className="flex items-center gap-1.5 font-medium text-foreground">
+                  <ShieldCheck className="h-3.5 w-3.5 text-violet-500" /> GPS + Photo Verification
+                </p>
                 <p className="mt-0.5">Your location coordinates and GPS accuracy are recorded with your photo. The official timestamp is set by the server.</p>
               </div>
 
               {/* Continue button */}
-              <Button onClick={() => setStep('checklist')} disabled={!canProceedFromPhoto} className="w-full bg-violet-600 hover:bg-violet-700">
+              <Button
+                onClick={() => setStep('checklist')}
+                disabled={!canProceedFromPhoto}
+                className="w-full bg-violet-600 hover:bg-violet-700"
+              >
                 {canProceedFromPhoto ? <>Continue to Checklist <ArrowRight className="ml-1.5 h-4 w-4" /></> : !photo ? 'Capture photo to continue' : 'Waiting for GPS...'}
               </Button>
             </div>
@@ -1430,17 +1504,24 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
                 </div>
               )}
 
+              {/* Completion progress */}
               <div className="flex items-center justify-between text-[11px]">
                 <span className="text-muted-foreground">Checklist Progress</span>
-                <span className="font-semibold text-foreground">{Object.keys(answers).filter((k) => answers[Number(k)]).length} / {SAFETY_CHECKLIST.length} answered</span>
+                <span className="font-semibold text-foreground">
+                  {Object.keys(answers).filter((k) => answers[Number(k)]).length} / {SAFETY_CHECKLIST.length} answered
+                </span>
               </div>
 
+              {/* Checklist questions */}
               <div className="space-y-2">
                 {SAFETY_CHECKLIST.map((c, i) => {
                   const answer = answers[i]
                   const hasIssue = answer === (c.issueOn === 'YES' ? 'Yes' : 'No')
                   return (
-                    <div key={i} className={cn('glass rounded-lg border p-2.5 transition-all', hasIssue ? 'border-amber-500/40 bg-amber-500/5' : 'border-white/10 bg-white/5')}>
+                    <div key={i} className={cn(
+                      'glass rounded-lg border p-2.5 transition-all',
+                      hasIssue ? 'border-amber-500/40 bg-amber-500/5' : 'border-white/10 bg-white/5'
+                    )}>
                       <p className="text-xs font-medium text-foreground">{c.q} {c.critical && <span className="text-rose-500">*</span>}</p>
                       <div className="mt-2 flex gap-1.5">
                         {['Yes', 'No', 'N/A'].map((opt) => {
@@ -1466,6 +1547,7 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
                 })}
               </div>
 
+              {/* Notes */}
               <div>
                 <Label className="text-xs">Observations / Notes {hasIssues && <span className="ml-1 text-amber-600">*required when issues are reported</span>}</Label>
                 <Textarea placeholder={hasIssues ? 'Describe the issues you observed...' : 'Add observations (optional)'} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className="glass mt-1 text-xs" />
@@ -1480,10 +1562,24 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
           {/* ─── Step 3: Review & Submit ───────────────────────── */}
           {step === 'review' && (
             <div className="space-y-3">
+              {/* Checkpoint info */}
               <div className="glass rounded-xl border border-white/10 bg-white/5 p-3 space-y-2">
-                <div className="flex items-center justify-between"><span className="text-[10px] uppercase tracking-wider text-muted-foreground/70">Checkpoint</span><span className="text-xs font-semibold text-foreground">{checkpoint.code} · {checkpoint.name}</span></div>
-                {patrolName && <div className="flex items-center justify-between"><span className="text-[10px] uppercase tracking-wider text-muted-foreground/70">Patrol</span><span className="text-xs font-semibold text-foreground">{patrolName}</span></div>}
-                {guardName && <div className="flex items-center justify-between"><span className="text-[10px] uppercase tracking-wider text-muted-foreground/70">Guard</span><span className="text-xs font-semibold text-foreground">{guardName}</span></div>}
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground/70">Checkpoint</span>
+                  <span className="text-xs font-semibold text-foreground">{checkpoint.code} · {checkpoint.name}</span>
+                </div>
+                {patrolName && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground/70">Patrol</span>
+                    <span className="text-xs font-semibold text-foreground">{patrolName}</span>
+                  </div>
+                )}
+                {guardName && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground/70">Guard</span>
+                    <span className="text-xs font-semibold text-foreground">{guardName}</span>
+                  </div>
+                )}
               </div>
 
               {/* GPS Location info */}
@@ -1491,16 +1587,31 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
                 <div className="glass rounded-xl border border-white/10 bg-white/5 p-3 space-y-2">
                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70">GPS Location</p>
                   <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div><p className="text-muted-foreground/70">Latitude</p><p className="font-semibold text-foreground">{gpsLocation.lat.toFixed(6)}</p></div>
-                    <div><p className="text-muted-foreground/70">Longitude</p><p className="font-semibold text-foreground">{gpsLocation.lng.toFixed(6)}</p></div>
-                    <div><p className="text-muted-foreground/70">Accuracy</p><p className="font-semibold text-foreground">±{gpsLocation.accuracy.toFixed(1)}m</p></div>
-                    <div><p className="text-muted-foreground/70">Distance</p><p className="font-semibold text-foreground">{gpsDistance}m (radius: {cpRadius}m)</p></div>
+                    <div>
+                      <p className="text-muted-foreground/70">Latitude</p>
+                      <p className="font-semibold text-foreground">{gpsLocation.lat.toFixed(6)}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground/70">Longitude</p>
+                      <p className="font-semibold text-foreground">{gpsLocation.lng.toFixed(6)}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground/70">Accuracy</p>
+                      <p className="font-semibold text-foreground">±{gpsLocation.accuracy.toFixed(1)}m</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground/70">Distance</p>
+                      <p className="font-semibold text-foreground">{gpsDistance}m (radius: {cpRadius}m)</p>
+                    </div>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] text-muted-foreground/70">Location Status</span>
-                    <span className={cn('rounded-full px-2 py-0.5 text-[9px] font-bold',
+                    <span className={cn(
+                      'rounded-full px-2 py-0.5 text-[9px] font-bold',
                       gpsValidation === 'within' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' :
-                      gpsValidation === 'outside' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400')}>
+                      gpsValidation === 'outside' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' :
+                      'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                    )}>
                       {gpsValidation === 'within' ? 'Within Radius' : gpsValidation === 'outside' ? 'Outside Radius' : 'Poor Accuracy'}
                     </span>
                   </div>
@@ -1511,7 +1622,9 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
               <div className="glass rounded-xl border border-white/10 bg-white/5 p-3">
                 <p className="mb-2 text-[10px] uppercase tracking-wider text-muted-foreground/70">Photo Evidence</p>
                 {photo && <img src={photo} alt="Checkpoint evidence" className="h-28 w-full rounded-md object-cover" />}
-                <p className="mt-1.5 flex items-center gap-1 text-[10px] text-violet-600 dark:text-violet-400"><CheckCircle2 className="h-3 w-3" /> Captured</p>
+                <p className="mt-1.5 flex items-center gap-1 text-[10px] text-violet-600 dark:text-violet-400">
+                  <CheckCircle2 className="h-3 w-3" /> Captured
+                </p>
               </div>
 
               {/* Checklist responses */}
@@ -1523,16 +1636,25 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
                   return (
                     <div key={i} className="flex items-center justify-between text-xs">
                       <span className="text-muted-foreground truncate pr-2">{c.q}</span>
-                      <span className={cn('shrink-0 font-semibold', hasIssue ? 'text-amber-600 dark:text-amber-400' : answer === 'Yes' || answer === 'No' ? 'text-foreground' : 'text-muted-foreground')}>{answer}{hasIssues && hasIssue && ' ⚠'}</span>
+                      <span className={cn('shrink-0 font-semibold', hasIssue ? 'text-amber-600 dark:text-amber-400' : answer === 'Yes' || answer === 'No' ? 'text-foreground' : 'text-muted-foreground')}>
+                        {answer}{hasIssues && hasIssue && ' ⚠'}
+                      </span>
                     </div>
                   )
                 })}
               </div>
 
+              {/* Issues summary */}
               {hasIssues && (
                 <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
-                  <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400"><AlertTriangle className="h-3.5 w-3.5" /> {detectedIssues.length} Issue{detectedIssues.length > 1 ? 's' : ''} Reported</p>
-                  <div className="mt-1.5 space-y-0.5">{detectedIssues.map((issue, i) => (<p key={i} className="text-[10px] text-amber-700 dark:text-amber-300">• {issue.category}</p>))}</div>
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
+                    <AlertTriangle className="h-3.5 w-3.5" /> {detectedIssues.length} Issue{detectedIssues.length > 1 ? 's' : ''} Reported
+                  </p>
+                  <div className="mt-1.5 space-y-0.5">
+                    {detectedIssues.map((issue, i) => (
+                      <p key={i} className="text-[10px] text-amber-700 dark:text-amber-300">• {issue.category}</p>
+                    ))}
+                  </div>
                   {notes && <p className="mt-1.5 border-t border-amber-500/20 pt-1.5 text-[10px] text-foreground">📝 {notes}</p>}
                 </div>
               )}
@@ -1544,9 +1666,14 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
                 </div>
               )}
 
+              {/* Action buttons */}
               <div className="flex gap-2">
-                <Button variant="outline" onClick={() => setStep('checklist')} className="flex-1"><ChevronLeft className="mr-1 h-4 w-4" /> Back</Button>
-                <Button onClick={() => { setStep('submitting'); submit.mutate() }} disabled={submit.isPending} className="flex-1 bg-violet-600 hover:bg-violet-700"><ShieldCheck className="mr-1.5 h-4 w-4" /> Submit Verification</Button>
+                <Button variant="outline" onClick={() => setStep('checklist')} className="flex-1">
+                  <ChevronLeft className="mr-1 h-4 w-4" /> Back
+                </Button>
+                <Button onClick={() => { setStep('submitting'); submit.mutate() }} disabled={submit.isPending} className="flex-1 bg-violet-600 hover:bg-violet-700">
+                  <ShieldCheck className="mr-1.5 h-4 w-4" /> Submit Verification
+                </Button>
               </div>
             </div>
           )}
@@ -1563,8 +1690,18 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
           {/* ─── Result ──────────────────────────────────────────── */}
           {step === 'result' && result && (
             <div className="space-y-3">
-              <div className={cn('rounded-xl p-4 text-center', result.status === 'VERIFIED' ? 'bg-violet-500/10' : result.status === 'FLAGGED' ? 'bg-amber-500/10' : 'bg-rose-500/10')}>
-                {result.status === 'VERIFIED' ? <CheckCircle2 className="mx-auto h-12 w-12 text-violet-500" /> : result.status === 'FLAGGED' ? <ShieldCheck className="mx-auto h-12 w-12 text-amber-500" /> : <AlertTriangle className="mx-auto h-12 w-12 text-rose-500" />}
+              {/* Success/failure banner */}
+              <div className={cn(
+                'rounded-xl p-4 text-center',
+                result.status === 'VERIFIED' ? 'bg-violet-500/10' : result.status === 'FLAGGED' ? 'bg-amber-500/10' : 'bg-rose-500/10'
+              )}>
+                {result.status === 'VERIFIED' ? (
+                  <CheckCircle2 className="mx-auto h-12 w-12 text-violet-500" />
+                ) : result.status === 'FLAGGED' ? (
+                  <ShieldCheck className="mx-auto h-12 w-12 text-amber-500" />
+                ) : (
+                  <AlertTriangle className="mx-auto h-12 w-12 text-rose-500" />
+                )}
                 <p className={cn('mt-2 text-lg font-bold', result.status === 'VERIFIED' ? 'text-violet-700 dark:text-violet-300' : result.status === 'FLAGGED' ? 'text-amber-700 dark:text-amber-300' : 'text-rose-700 dark:text-rose-300')}>
                   {result.status === 'VERIFIED' ? 'Checkpoint Verified' : result.status === 'FLAGGED' ? 'Verified — Flagged for Review' : 'Verification Failed'}
                 </p>
@@ -1575,10 +1712,28 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
               <div className="glass rounded-xl border border-white/10 bg-white/5 p-3 space-y-2">
                 <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70">Verification Details</p>
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div><p className="text-muted-foreground/70">Checkpoint</p><p className="font-semibold text-foreground">{checkpoint.code}</p></div>
-                  <div><p className="text-muted-foreground/70">Photo Evidence</p><p className="font-semibold text-violet-600 dark:text-violet-400 flex items-center gap-1"><CheckCircle2 className="h-3 w-3" /> Submitted</p></div>
-                  <div><p className="text-muted-foreground/70">GPS Location</p><p className={cn('font-semibold flex items-center gap-1', gpsValidation === 'within' ? 'text-emerald-600 dark:text-emerald-400' : gpsValidation === 'outside' ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400')}>{gpsValidation === 'within' ? '✓ Within Radius' : gpsValidation === 'outside' ? '⚠ Outside' : '⚠ Poor'}</p></div>
-                  <div><p className="text-muted-foreground/70">Distance</p><p className="font-semibold text-foreground">{gpsDistance}m / {cpRadius}m</p></div>
+                  <div>
+                    <p className="text-muted-foreground/70">Checkpoint</p>
+                    <p className="font-semibold text-foreground">{checkpoint.code}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground/70">Photo Evidence</p>
+                    <p className="font-semibold text-violet-600 dark:text-violet-400 flex items-center gap-1">
+                      <CheckCircle2 className="h-3 w-3" /> Submitted
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground/70">GPS Location</p>
+                    <p className={cn('font-semibold flex items-center gap-1',
+                      gpsValidation === 'within' ? 'text-emerald-600 dark:text-emerald-400' :
+                      gpsValidation === 'outside' ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400')}>
+                      {gpsValidation === 'within' ? '✓ Within Radius' : gpsValidation === 'outside' ? '⚠ Outside' : '⚠ Poor'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground/70">Distance</p>
+                    <p className="font-semibold text-foreground">{gpsDistance}m / {cpRadius}m</p>
+                  </div>
                 </div>
               </div>
 
@@ -1600,18 +1755,35 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70">Timing Assessment</p>
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-muted-foreground">Schedule Status</span>
-                    <span className={cn('font-semibold', result.timingStatus?.includes('LATE') ? 'text-amber-600 dark:text-amber-400' : 'text-violet-600 dark:text-violet-400')}>{result.timingStatus?.replace(/_/g, ' ')}</span>
+                    <span className={cn('font-semibold', result.timingStatus?.includes('LATE') ? 'text-amber-600 dark:text-amber-400' : 'text-violet-600 dark:text-violet-400')}>
+                      {result.timingStatus?.replace(/_/g, ' ')}
+                    </span>
                   </div>
-                  {result.flags?.length > 0 && (<div className="flex items-center justify-between text-xs"><span className="text-muted-foreground">Flags</span><span className="font-semibold text-amber-600 dark:text-amber-400">{result.flags.join(', ')}</span></div>)}
-                  {(result.flags?.length > 0 || result.status === 'FLAGGED') && (<p className="rounded bg-amber-500/10 px-2 py-1 text-[10px] text-amber-600 dark:text-amber-400">Unusual checkpoint interval detected. Flagged for supervisor review.</p>)}
+                  {result.flags?.length > 0 && (
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">Flags</span>
+                      <span className="font-semibold text-amber-600 dark:text-amber-400">{result.flags.join(', ')}</span>
+                    </div>
+                  )}
+                  {(result.flags?.length > 0 || result.status === 'FLAGGED') && (
+                    <p className="rounded bg-amber-500/10 px-2 py-1 text-[10px] text-amber-600 dark:text-amber-400">
+                      Unusual checkpoint interval detected. Flagged for supervisor review.
+                    </p>
+                  )}
                 </div>
               )}
 
               {/* Patrol progress */}
               {totalCount != null && (
                 <div className="glass rounded-xl border border-white/10 bg-white/5 p-3">
-                  <div className="flex items-center justify-between text-xs"><span className="text-muted-foreground">Patrol Progress</span><span className="font-bold text-foreground">{(completedCount ?? 0) + 1} / {totalCount} checkpoints</span></div>
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-violet-400 transition-all duration-500" style={{ width: `${Math.round(((completedCount ?? 0) + 1) / totalCount * 100)}%` }} /></div>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Patrol Progress</span>
+                    <span className="font-bold text-foreground">{(completedCount ?? 0) + 1} / {totalCount} checkpoints</span>
+                  </div>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
+                    <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-violet-400 transition-all duration-500"
+                      style={{ width: `${Math.round(((completedCount ?? 0) + 1) / totalCount * 100)}%` }} />
+                  </div>
                 </div>
               )}
 
@@ -1624,7 +1796,10 @@ function CheckpointCaptureSheet({ open, onOpenChange, checkpoint, sessionId, onS
                 </div>
               )}
 
-              <Button onClick={onSubmitted} className="w-full bg-violet-600 hover:bg-violet-700"><Navigation className="mr-1.5 h-4 w-4" /> Continue Patrol</Button>
+              {/* Continue button */}
+              <Button onClick={onSubmitted} className="w-full bg-violet-600 hover:bg-violet-700">
+                <Navigation className="mr-1.5 h-4 w-4" /> Continue Patrol
+              </Button>
             </div>
           )}
         </div>
@@ -1725,8 +1900,10 @@ function IncidentSheet({ open, onOpenChange, guardId, sessionId, guardName, patr
   const toggleAction = (action: string) => {
     setActions((prev) => {
       if (action === 'No action taken') {
+        // If selecting "No action taken", clear others
         return prev.includes(action) ? [] : [action]
       }
+      // Remove "No action taken" if selecting something else
       const without = prev.filter((a) => a !== 'No action taken')
       return without.includes(action) ? without.filter((a) => a !== action) : [...without, action]
     })
@@ -1759,7 +1936,9 @@ function IncidentSheet({ open, onOpenChange, guardId, sessionId, guardName, patr
     onSuccess: (data) => {
       setResult(data)
       setView('confirmation')
+      // Clear draft
       localStorage.removeItem(`incident_draft_${guardId}`)
+      // Reset form
       setDescription('')
       setPhotos([])
       setActions([])
@@ -2177,6 +2356,36 @@ function StartPatrolSheet({ open, onOpenChange, guardId, onStarted }: { open: bo
 }
 
 // ─── History / Notifications / Profile ───────────────────────────────────────
+
+// History tab with a Patrol / Attendance toggle — the guard can review both
+// their patrol sessions and their own attendance history from one place.
+function GuardHistoryTabs({ guardId, sessions, simulated }: { guardId: string; sessions: PatrolSession[]; simulated: boolean }) {
+  const [mode, setMode] = React.useState<'patrol' | 'attendance'>('patrol')
+  return (
+    <div className="space-y-3">
+      <div className="glass flex rounded-xl border border-white/10 bg-white/5 p-1">
+        <button
+          onClick={() => setMode('patrol')}
+          className={cn('flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all',
+            mode === 'patrol' ? 'bg-violet-500/20 text-violet-600 dark:text-violet-300' : 'text-muted-foreground hover:text-foreground')}
+        >
+          Patrol History
+        </button>
+        <button
+          onClick={() => setMode('attendance')}
+          className={cn('flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all',
+            mode === 'attendance' ? 'bg-violet-500/20 text-violet-600 dark:text-violet-300' : 'text-muted-foreground hover:text-foreground')}
+        >
+          Attendance
+        </button>
+      </div>
+      {mode === 'patrol'
+        ? <GuardHistory sessions={sessions} />
+        : <GuardAttendanceHistory guardId={guardId} simulated={simulated} />}
+    </div>
+  )
+}
+
 function GuardHistory({ sessions }: { sessions: PatrolSession[] }) {
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
 

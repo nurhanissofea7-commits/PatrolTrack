@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/firebase'
 import { getCurrentUser } from '@/lib/auth'
+import { getOpenAttendance } from '@/lib/attendance'
 
 // Start a patrol session.
+// Attendance integration:
+//   - The guard must be ON DUTY (clocked in) — patrol cannot start while
+//     OFF_DUTY, ON_BREAK, ON_LEAVE or in EMERGENCY.
+//   - Starting a patrol does NOT change the guard's duty status — duty and
+//     patrol statuses are fully independent.
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser()
   const body = await req.json()
@@ -30,6 +36,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Guard already has an active patrol session.', sessionId: existing.id }, { status: 409 })
   }
 
+  // ── Attendance gate: guard must have clocked in (On Duty) to patrol.
+  const openAttendance = await getOpenAttendance(guardId)
+  if (!openAttendance) {
+    return NextResponse.json({ error: 'You must clock in before starting a patrol.' }, { status: 409 })
+  }
+  const guardDoc = await db.guard.findById(guardId)
+  if (guardDoc && (guardDoc.status === 'ON_BREAK' || guardDoc.status === 'ON_LEAVE' || guardDoc.status === 'EMERGENCY')) {
+    return NextResponse.json({ error: `Cannot start a patrol while ${String(guardDoc.status).replace('_', ' ').toLowerCase()}.` }, { status: 409 })
+  }
+
   const session = await db.patrolSession.create({
     scheduleId,
     routeId,
@@ -44,7 +60,9 @@ export async function POST(req: NextRequest) {
     lateCount: 0,
   })
 
-  await db.guard.update(guardId, { status: 'ON_PATROL', isOnline: true })
+  // Duty status is intentionally NOT changed here — patrol status is tracked
+  // by the session itself; the guard stays On Duty.
+  await db.guard.update(guardId, { isOnline: true })
   if (scheduleId) {
     await db.patrolSchedule.update(scheduleId, { status: 'IN_PROGRESS' })
   }

@@ -253,6 +253,12 @@ export const db = {
   notice: new Model<any>('notices'),
   noticeRecipient: new Model<any>('noticeRecipients'),
 
+  // ─── Attendance & Duty Management ──────────────────────────────────────────
+  workShift: new Model<any>('workShifts'),           // working shift definitions (name, start/end time, days)
+  attendanceRecord: new Model<any>('attendanceRecords'),
+  attendanceBreak: new Model<any>('attendanceBreaks'),
+  leaveRecord: new Model<any>('leaveRecords'),
+
   _firestore: firestore,
   _generateId: generateId,
   _initError: initError,
